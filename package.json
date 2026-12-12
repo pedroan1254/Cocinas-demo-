@@ -1,0 +1,44 @@
+{
+  "name": "marca-cocinas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c green,cyan \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch --env-file-if-exists=.env api/server.ts",
+    "dev:web": "vite",
+    "build": "npm run typecheck && vite build && npm run build:server && npm run check:brand",
+    "build:server": "esbuild api/server.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist-server/server.mjs",
+    "check:brand": "node scripts/check-brand-leaks.mjs dist",
+    "start": "node --env-file-if-exists=.env dist-server/server.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "og-image": "tsx scripts/og-image.mts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

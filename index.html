@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%BRAND_TITLE%</title>
+    <meta name="description" content="%BRAND_DESCRIPTION%" />
+    <meta name="theme-color" content="%BRAND_THEME%" />
+    <link rel="canonical" href="%BRAND_URL%/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="%BRAND_LOCALE%" />
+    <meta property="og:site_name" content="%BRAND_PRODUCT%" />
+    <meta property="og:title" content="%BRAND_TITLE%" />
+    <meta property="og:description" content="%BRAND_DESCRIPTION%" />
+    <meta property="og:url" content="%BRAND_URL%/" />
+    <meta property="og:image" content="%BRAND_OG_IMAGE%" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="%BRAND_TITLE%" />
+    <meta name="twitter:description" content="%BRAND_DESCRIPTION%" />
+    <meta name="twitter:image" content="%BRAND_OG_IMAGE%" />
+    <style>%BRAND_CSS_VARS%</style>
+    <script type="application/ld+json">%BRAND_JSONLD%</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+    <header class="site-header" data-header>
+      <div class="container site-header__inner">
+        <a class="brand" href="#inicio" aria-label="%BRAND_PRODUCT%, inicio">
+          <span class="brand__logo">%BRAND_LOGO%</span>
+          <span class="brand__name">%BRAND_PRODUCT%</span>
+        </a>
+        <nav class="site-nav" aria-label="Principal">
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#ventajas">Ventajas</a>
+          <a href="#preguntas">Preguntas</a>
+        </nav>
+        <a class="btn btn--primary btn--sm site-header__cta" href="#disenar">Diseñar mi cocina</a>
+      </div>
+    </header>
+
+    <main id="contenido">
+      <!-- Landing -->
+      <div class="landing" data-landing>
+        <section class="hero" id="inicio" aria-labelledby="hero-title">
+          <div class="container hero__grid">
+            <div class="hero__copy">
+              <p class="eyebrow reveal">Diseño de cocinas con inteligencia artificial</p>
+              <h1 id="hero-title" class="hero__title reveal">Tu cocina a medida, <em>diseñada en minutos</em></h1>
+              <p class="hero__lead reveal">
+                Introduce las medidas reales de tu cocina y %BRAND_ASSISTANT%, nuestra diseñadora con IA, te propone una distribución que respeta pasillos, tomas y
+                ergonomía. La verás en 3D, podrás abrir cajones y cambiar acabados al momento.
+              </p>
+              <div class="hero__actions reveal">
+                <a class="btn btn--primary btn--lg" href="#disenar">Diseñar con %BRAND_ASSISTANT%</a>
+                <a class="btn btn--ghost btn--lg" href="#como-funciona">Ver cómo funciona</a>
+              </div>
+              <ul class="hero__trust reveal" role="list">
+                <li>Medidas reales en cm</li>
+                <li>Vista 3D interactiva</li>
+                <li>Gratis y sin compromiso</li>
+              </ul>
+            </div>
+            <figure class="hero__visual reveal" aria-label="Plano acotado de una cocina en L con isla">
+              <svg class="plan-art" viewBox="0 0 520 420" role="img" aria-hidden="true" focusable="false">
+                <defs>
+                  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1" opacity=".25" />
+                  </pattern>
+                </defs>
+                <g class="plan-art__walls">
+                  <path d="M60 60 H460 V360 H60 Z" fill="none" stroke="currentColor" stroke-width="6" />
+                  <path d="M200 57 h120" stroke="var(--c-surface)" stroke-width="10" />
+                  <path d="M200 57 h120" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M120 363 h80" stroke="var(--c-surface)" stroke-width="10" />
+                  <path d="M120 360 a80 80 0 0 1 80 -80" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".6" />
+                </g>
+                <g class="plan-art__cabinets">
+                  <rect x="63" y="63" width="394" height="54" fill="url(#hatch)" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="403" y="117" width="54" height="160" fill="url(#hatch)" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="63" y="63" width="54" height="54" class="plan-art__tall" />
+                  <rect x="236" y="72" width="48" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <circle cx="420" cy="170" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <circle cx="440" cy="196" r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <circle cx="420" cy="222" r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <circle cx="440" cy="248" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="170" y="200" width="180" height="70" rx="3" class="plan-art__island" />
+                  <circle cx="200" cy="292" r="11" fill="none" stroke="currentColor" stroke-width="1.2" />
+                  <circle cx="260" cy="292" r="11" fill="none" stroke="currentColor" stroke-width="1.2" />
+                  <circle cx="320" cy="292" r="11" fill="none" stroke="currentColor" stroke-width="1.2" />
+                </g>
+                <g class="plan-art__dims">
+                  <path d="M60 30 H460 M60 22 V38 M460 22 V38" />
+                  <text x="260" y="24">400 cm</text>
+                  <path d="M490 60 V360 M482 60 H498 M482 360 H498" />
+                  <text x="500" y="214" transform="rotate(90 500 214)">300 cm</text>
+                  <path d="M170 130 V190 M162 130 H178 M162 190 H178" />
+                  <text x="150" y="165" class="plan-art__small">110</text>
+                </g>
+              </svg>
+              <figcaption class="nova-bubble">
+                <span class="nova-avatar" aria-hidden="true">N</span>
+                <span><strong>%BRAND_ASSISTANT%</strong> «He puesto el fregadero bajo la ventana y dejado 110 cm de pasillo hasta la isla.»</span>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="section" id="como-funciona" aria-labelledby="how-title">
+          <div class="container">
+            <p class="eyebrow reveal">Cómo funciona</p>
+            <h2 id="how-title" class="section__title reveal">De tus medidas a una cocina en 3D, en tres pasos</h2>
+            <ol class="steps" role="list">
+              <li class="step reveal">
+                <span class="step__num">01</span>
+                <h3>Mide tu cocina</h3>
+                <p>Largo, ancho y alto, la posición de puertas y ventanas y dónde están las tomas de agua y de humos. Te guiamos campo a campo.</p>
+              </li>
+              <li class="step reveal">
+                <span class="step__num">02</span>
+                <h3>Cuéntanos qué necesitas</h3>
+                <p>Distribución, electrodomésticos y estilo: frentes, encimera, suelo y azulejo. Todo con valores recomendados por defecto.</p>
+              </li>
+              <li class="step reveal">
+                <span class="step__num">03</span>
+                <h3>Explórala en 3D</h3>
+                <p>%BRAND_ASSISTANT% propone una distribución válida que puedes girar, abrir, medir y personalizar al momento.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="section section--designer" id="disenar" aria-labelledby="designer-title">
+          <div class="container">
+            <div class="designer-head">
+              <div>
+                <p class="eyebrow">Diseñador</p>
+                <h2 id="designer-title" class="section__title">Diseña tu cocina con %BRAND_ASSISTANT%</h2>
+                <p class="section__lead">%BRAND_ASSISTANT_TITLE%. Rellena los cuatro pasos; los valores por defecto ya son razonables.</p>
+              </div>
+              <div class="saved-banner" data-saved-banner hidden></div>
+            </div>
+            <div class="wizard card" data-wizard>
+              <noscript><p class="notice">Para usar el diseñador necesitas activar JavaScript.</p></noscript>
+            </div>
+            <p class="ai-notice"><span aria-hidden="true">✦</span> %BRAND_AI_NOTICE%</p>
+          </div>
+        </section>
+
+        <section class="section" id="ventajas" aria-labelledby="why-title">
+          <div class="container">
+            <p class="eyebrow reveal">Ventajas</p>
+            <h2 id="why-title" class="section__title reveal">Un diseño que se puede fabricar, no solo un dibujo bonito</h2>
+            <div class="features">
+              <article class="feature reveal">
+                <h3>Reglas de ergonomía reales</h3>
+                <p>Pasillos de 90 cm o más, triángulo de trabajo entre 120 y 270 cm y la placa lejos de esquinas y ventanas. Cada propuesta se comprueba automáticamente.</p>
+              </article>
+              <article class="feature reveal">
+                <h3>Módulos estándar de fabricación</h3>
+                <p>Anchos de 30 a 120 cm y rellenos de 5 a 10 cm como máximo: la suma de cada tramo coincide con la pared al centímetro.</p>
+              </article>
+              <article class="feature reveal">
+                <h3>Acabados al momento</h3>
+                <p>Cambia frentes, encimera, suelo o azulejo y míralo en el 3D al instante, con luz de día o de noche.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="preguntas" aria-labelledby="faq-title">
+          <div class="container container--narrow">
+            <p class="eyebrow reveal">Preguntas frecuentes</p>
+            <h2 id="faq-title" class="section__title reveal">Lo que suelen preguntarnos</h2>
+            <div class="faq">
+              <details class="reveal">
+                <summary>¿Cuánto cuesta diseñar mi cocina?</summary>
+                <p>Nada. Puedes generar varios diseños al día gratis. Si te gusta el resultado, te preparamos un presupuesto detallado sin compromiso.</p>
+              </details>
+              <details class="reveal">
+                <summary>¿Puedo fabricar directamente con este diseño?</summary>
+                <p>Es un punto de partida muy completo, pero antes de fabricar un profesional debe revisar las medidas en una visita técnica: paredes que no están a escuadra, rodapiés o instalaciones ocultas pueden cambiar algún centímetro.</p>
+              </details>
+              <details class="reveal">
+                <summary>¿Qué hago si no sé dónde está la toma de humos?</summary>
+                <p>Indica la pared donde quieres la campana. %BRAND_ASSISTANT% te avisará si la salida queda lejos y habrá que prolongar el conducto.</p>
+              </details>
+              <details class="reveal">
+                <summary>¿Qué pasa con mis datos?</summary>
+                <p>Las medidas y el diseño se guardan solo en tu navegador hasta que decides pedir presupuesto. Consulta la <a href="%BRAND_PRIVACY%">política de privacidad</a>.</p>
+              </details>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Espacio de trabajo 3D (se muestra tras generar un diseño) -->
+      <section class="workspace" id="resultado" data-workspace hidden aria-labelledby="ws-title"></section>
+    </main>
+
+    <footer class="site-footer" data-footer>
+      <div class="container site-footer__grid">
+        <div>
+          <a class="brand brand--footer" href="#inicio">
+            <span class="brand__logo">%BRAND_LOGO%</span>
+            <span class="brand__name">%BRAND_PRODUCT%</span>
+          </a>
+          <p class="site-footer__tagline">%BRAND_TAGLINE%.</p>
+        </div>
+        <address class="site-footer__contact">
+          <a href="mailto:%BRAND_EMAIL%">%BRAND_EMAIL%</a><br />
+          <a href="tel:%BRAND_PHONE_LINK%">%BRAND_PHONE%</a><br />
+          %BRAND_ADDRESS%
+        </address>
+        <nav class="site-footer__legal" aria-label="Legal">
+          <a href="%BRAND_TERMS%">Aviso legal</a>
+          <a href="%BRAND_PRIVACY%">Privacidad</a>
+          <a href="%BRAND_COOKIES%">Cookies</a>
+        </nav>
+      </div>
+      <div class="container site-footer__bottom">
+        <p>%BRAND_AI_NOTICE%</p>
+        <p>%BRAND_FOOTER%</p>
+        <p>© %BRAND_YEAR% %BRAND_LEGAL_NAME% · %BRAND_TAX_ID%</p>
+      </div>
+    </footer>
+
+    <div class="sr-only" aria-live="polite" data-live></div>
+    <div class="toasts" data-toasts aria-live="assertive"></div>
+    <script type="module" src="/ui/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,208 @@
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/fraunces/opsz-italic.css";
+import "@fontsource-variable/instrument-sans/index.css";
+import "./styles/base.css";
+import "./styles/landing.css";
+import "./styles/wizard.css";
+import "./styles/workspace.css";
+
+import { brand } from "../config/brand";
+import type { KitchenDesign, Materials } from "../schema/design";
+import type { DesignRequest } from "../schema/request";
+import { ApiError, fetchQuota, requestDesign, type Quota } from "./api";
+import { h, prefersReducedMotion, qs } from "./dom";
+import { layoutPhrase } from "./components/labels";
+import { createProgressDialog } from "./components/progress";
+import { toast } from "./components/toast";
+import { createWizard } from "./components/wizard";
+import { createWorkspace, type Workspace } from "./components/workspace";
+import { loadDesign, loadRequest, saveDesign, saveRequest } from "./state";
+
+const landing = qs("[data-landing]");
+const workspaceRoot = qs("[data-workspace]");
+const live = qs("[data-live]");
+const header = qs("[data-header]");
+const savedBanner = qs("[data-saved-banner]");
+const baseTitle = document.title;
+
+let currentDesign: KitchenDesign | null = loadDesign();
+let quota: Quota | null = null;
+let workspace: Workspace | null = null;
+let controller: AbortController | null = null;
+
+/* ---------- Anuncios para lectores de pantalla ---------- */
+function announce(message: string) {
+  live.textContent = "";
+  window.setTimeout(() => (live.textContent = message), 30);
+}
+
+/* ---------- Animaciones de entrada ---------- */
+function setupReveal() {
+  const items = document.querySelectorAll<HTMLElement>(".reveal");
+  if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
+    items.forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+  document.documentElement.classList.add("has-reveal");
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add("is-visible");
+        io.unobserve(e.target);
+      }
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+  );
+  items.forEach((el, i) => {
+    el.style.setProperty("--reveal-delay", `${Math.min(i % 4, 3) * 70}ms`);
+    io.observe(el);
+  });
+}
+
+function setupHeader() {
+  const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+}
+
+/* ---------- Formulario ---------- */
+let saveTimer = 0;
+const wizard = createWizard(qs("[data-wizard]"), {
+  initial: loadRequest(),
+  onChange: (req) => {
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => saveRequest(req), 300);
+  },
+  onSubmit: (req) => void generate(req),
+});
+
+const progress = createProgressDialog(() => controller?.abort());
+
+async function generate(req: DesignRequest) {
+  if (controller) return;
+  controller = new AbortController();
+  saveRequest(req);
+  wizard.setBusy(true);
+  progress.open();
+  try {
+    const result = await requestDesign(req, { signal: controller.signal, onProgress: (step) => progress.step(step) });
+    progress.step("viewer");
+    currentDesign = result.design;
+    quota = result.quota;
+    saveDesign(result.design);
+    await showWorkspace(true);
+    toast(`${brand.assistant.name} ha terminado tu cocina ${layoutPhrase(result.design.brief.layout)}.`, "success");
+  } catch (err) {
+    if (controller.signal.aborted) {
+      toast("Has cancelado el diseño. No se ha descontado de tus diseños del día.", "info");
+    } else if (err instanceof ApiError) {
+      if (err.fields.length) {
+        showLanding("#disenar");
+        wizard.showServerErrors(err.fields);
+      }
+      toast(err.message, "error");
+    } else {
+      toast("No hemos podido generar el diseño, inténtalo de nuevo.", "error");
+    }
+  } finally {
+    progress.close();
+    wizard.setBusy(false);
+    controller = null;
+  }
+}
+
+/* ---------- Vistas: landing y espacio de trabajo ---------- */
+function ensureWorkspace() {
+  workspace ??= createWorkspace(workspaceRoot, {
+    onEdit: () => {
+      location.hash = "#disenar";
+    },
+    onRegenerate: () => void generate(wizard.getRequest()),
+    onMaterialsChange: (m: Materials) => {
+      if (!currentDesign) return;
+      currentDesign = { ...currentDesign, materials: m };
+      saveDesign(currentDesign);
+      const req = wizard.getRequest();
+      req.materials = m;
+      saveRequest(req);
+      pendingMaterials = m;
+    },
+    announce,
+  });
+  return workspace;
+}
+
+let pendingMaterials: Materials | null = null;
+
+async function showWorkspace(push: boolean) {
+  if (!currentDesign) return;
+  const ws = ensureWorkspace();
+  landing.hidden = true;
+  workspaceRoot.hidden = false;
+  document.body.classList.add("is-workspace");
+  document.title = `Tu cocina ${layoutPhrase(currentDesign.brief.layout)} · ${brand.productName}`;
+  if (push && location.hash !== "#resultado") history.pushState({ view: "resultado" }, "", "#resultado");
+  window.scrollTo({ top: 0 });
+  quota ??= await fetchQuota();
+  await ws.show(currentDesign, quota);
+  ws.focusTitle();
+}
+
+function showLanding(targetHash?: string) {
+  if (pendingMaterials) {
+    wizard.setRequest({ ...wizard.getRequest(), materials: pendingMaterials });
+    pendingMaterials = null;
+  }
+  const wasWorkspace = !workspaceRoot.hidden;
+  workspaceRoot.hidden = true;
+  landing.hidden = false;
+  document.body.classList.remove("is-workspace");
+  document.title = baseTitle;
+  renderSavedBanner();
+  const target = targetHash ? document.querySelector<HTMLElement>(targetHash) : null;
+  if (target) {
+    target.scrollIntoView({ block: "start" });
+    if (wasWorkspace) qs<HTMLElement>("#designer-title").focus({ preventScroll: true });
+  }
+}
+
+function renderSavedBanner() {
+  if (!currentDesign) {
+    savedBanner.hidden = true;
+    return;
+  }
+  const date = new Date(currentDesign.createdAt);
+  const when = Number.isNaN(date.getTime()) ? "" : ` del ${date.toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`;
+  savedBanner.replaceChildren(
+    h("p", {}, `Tienes guardada tu cocina ${layoutPhrase(currentDesign.brief.layout)}${when}.`),
+    h("a", { class: "btn btn--soft btn--sm", href: "#resultado" }, "Ver mi diseño"),
+  );
+  savedBanner.hidden = false;
+}
+
+function route() {
+  const hash = location.hash;
+  if (hash === "#resultado") {
+    if (currentDesign) {
+      if (workspaceRoot.hidden) void showWorkspace(false);
+      return;
+    }
+    history.replaceState(null, "", "#disenar");
+    showLanding("#disenar");
+    return;
+  }
+  if (!workspaceRoot.hidden) showLanding(hash || undefined);
+}
+
+window.addEventListener("popstate", route);
+window.addEventListener("hashchange", route);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") workspace?.resize();
+});
+
+setupReveal();
+setupHeader();
+renderSavedBanner();
+qs("#designer-title").setAttribute("tabindex", "-1");
+if (location.hash === "#resultado") route();
