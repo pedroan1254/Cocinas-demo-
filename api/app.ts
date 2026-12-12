@@ -383,6 +383,11 @@ export function createApp(deps: AppDeps) {
     app.use((req, res, next) => {
       if ((req.method !== "GET" && req.method !== "HEAD") || req.path.startsWith("/api")) return next();
       res.setHeader("Cache-Control", "no-cache");
+      if (req.path === "/admin" || req.path.startsWith("/admin/")) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.sendFile(resolve(dir, "admin.html"));
+        return;
+      }
       res.sendFile(resolve(dir, "index.html"));
     });
   }

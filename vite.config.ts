@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { brand } from "./config/brand";
 
@@ -89,6 +90,8 @@ export default defineConfig({
     target: "es2020",
     chunkSizeWarningLimit: 800,
     rollupOptions: {
+      // Dos páginas: la web pública y el panel de administración.
+      input: { index: resolve(__dirname, "index.html"), admin: resolve(__dirname, "admin.html") },
       output: {
         // Nombres de archivo neutros (sin nombres de librerías ni proveedores).
         chunkFileNames: "assets/[hash].js",
