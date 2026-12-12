@@ -5,6 +5,7 @@ import { normalizeDesign, validateDesign, type ValidationReport } from "../../va
 import { sanitizeList, sanitizeText } from "../sanitize";
 import { AiLayoutSchema, assembleDesign } from "./layout";
 import { addUsage, emptyUsage, type LayoutModel, type TokenUsage } from "./model";
+import type { VariantDirective } from "./variants";
 
 export type ProgressStep = "analyzing" | "generating" | "validating" | "fixing" | "done";
 
@@ -36,7 +37,7 @@ export class DesignFailure extends Error {
 export async function runDesign(
   req: DesignRequest,
   model: LayoutModel,
-  opts: { maxRetries: number; signal?: AbortSignal; onProgress?: (step: ProgressStep, attempt: number) => void },
+  opts: { maxRetries: number; signal?: AbortSignal; directive?: VariantDirective; onProgress?: (step: ProgressStep, attempt: number) => void },
 ): Promise<DesignOutcome> {
   const progress = opts.onProgress ?? (() => {});
   const usage = emptyUsage();
@@ -46,7 +47,7 @@ export async function runDesign(
   let best: { design: KitchenDesign; report: ValidationReport } | null = null;
 
   progress("analyzing", 0);
-  const session = model.open(req, opts.signal);
+  const session = model.open(req, opts.signal, opts.directive ? { directive: opts.directive } : undefined);
   let attempt = 0;
 
   for (; attempt <= opts.maxRetries; attempt++) {

@@ -56,3 +56,32 @@ export class QuotaStore {
     clearInterval(this.timer);
   }
 }
+
+export interface QuotaRequest {
+  sessionKey: string;
+  sessionLimit: number;
+  ipKey: string;
+  ipLimit: number;
+  burstLimit: number;
+}
+
+export type QuotaDenied = "session" | "ip" | "burst";
+
+/**
+ * Comprueba y consume el cupo de sesión, el diario por IP y la ráfaga.
+ * Devuelve una función para reembolsar si la petición no llega a buen puerto.
+ */
+export function reserveQuota(store: QuotaStore, q: QuotaRequest): { ok: true; refund: () => void } | { ok: false; reason: QuotaDenied } {
+  if (store.used(q.sessionKey) >= q.sessionLimit) return { ok: false, reason: "session" };
+  if (store.used(q.ipKey) >= q.ipLimit) return { ok: false, reason: "ip" };
+  if (!store.burst(q.ipKey, q.burstLimit)) return { ok: false, reason: "burst" };
+  store.consume(q.sessionKey);
+  store.consume(q.ipKey);
+  return {
+    ok: true,
+    refund: () => {
+      store.refund(q.sessionKey);
+      store.refund(q.ipKey);
+    },
+  };
+}

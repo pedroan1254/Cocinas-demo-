@@ -1,0 +1,317 @@
+/* ==========================================================================
+   Planta acotada (ui/components/floorPlan.ts).
+   Colores desde las variables --c-* de la marca; los valores tras la coma
+   son solo respaldo si la hoja base no está cargada.
+
+   Uso:
+   - Pantalla: <svg class="fp"> (lo genera floorPlanSvg / floorPlanElement).
+   - Miniatura: la opción { compact: true } añade .fp--compact.
+   - Impresión: envolver la planta en un contenedor con la clase .fp-sheet.
+     Esa clase asigna la página con nombre "fp-landscape" (A4 apaisado) solo
+     a ese contenedor; el resto de páginas del documento no cambia.
+   ========================================================================== */
+
+@page fp-landscape {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+.fp-sheet {
+  page: fp-landscape;
+}
+
+.fp {
+  --fp-ink: var(--c-ink, #1d211f);
+  --fp-muted: var(--c-ink-muted, #555b57);
+  --fp-line: var(--c-line, #d9d2c6);
+  --fp-surface: var(--c-surface, #fff);
+  --fp-stone: var(--c-surface-alt, #ece6dc);
+  --fp-accent: var(--c-accent, #2f5a4c);
+  --fp-accent-soft: var(--c-accent-soft, #e1ebe5);
+  --fp-dim: var(--c-highlight, #a2492f);
+  --fp-water: #1f6aa5;
+  --fp-drain: #5d636c;
+  --fp-extract: #a56a00;
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-body, system-ui, sans-serif);
+  color: var(--fp-ink);
+}
+
+.fp * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* --- Estancia --- */
+.fp-floor {
+  fill: color-mix(in srgb, var(--fp-stone) 55%, var(--fp-surface));
+}
+.fp-wall {
+  fill: var(--fp-ink);
+  stroke: none;
+}
+.fp-gap {
+  fill: color-mix(in srgb, var(--fp-stone) 55%, var(--fp-surface));
+  stroke: none;
+}
+.fp-window {
+  stroke: var(--fp-surface);
+  stroke-width: 1.2;
+  fill: none;
+}
+.fp-door-leaf {
+  stroke: var(--fp-ink);
+  stroke-width: 2;
+}
+.fp-door-swing {
+  fill: none;
+  stroke: var(--fp-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+/* --- Muebles --- */
+.fp-mod {
+  fill: var(--fp-surface);
+  stroke: var(--fp-ink);
+  stroke-width: 1;
+}
+.fp-mod--filler {
+  fill: color-mix(in srgb, var(--fp-stone) 85%, var(--fp-ink) 8%);
+}
+.fp-mod--tall {
+  fill: color-mix(in srgb, var(--fp-stone) 70%, var(--fp-surface));
+}
+.fp-mod--app {
+  fill: var(--fp-accent-soft);
+}
+.fp-hatch {
+  stroke: var(--fp-ink);
+  stroke-width: 1;
+}
+.fp-hatch-line {
+  stroke: var(--fp-muted);
+  stroke-width: 1;
+}
+.fp-mod-label {
+  fill: var(--fp-muted);
+  font-weight: 600;
+}
+.fp-sym {
+  fill: var(--fp-surface);
+  stroke: var(--fp-accent);
+  stroke-width: 1.2;
+}
+.fp-sym--thin {
+  stroke: var(--fp-muted);
+  stroke-width: 0.8;
+  stroke-dasharray: 3 2;
+}
+.fp-sym-text {
+  fill: var(--fp-accent);
+  font-weight: 700;
+}
+.fp-counter {
+  fill: none;
+  stroke: var(--fp-ink);
+  stroke-width: 0.8;
+  stroke-opacity: 0.55;
+}
+.fp-upper {
+  fill: none;
+  stroke: var(--fp-ink);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+}
+.fp-upper-x {
+  stroke: var(--fp-ink);
+  stroke-width: 0.8;
+}
+.fp-island {
+  fill: none;
+  stroke: var(--fp-ink);
+  stroke-width: 1.6;
+}
+.fp-overhang {
+  fill: color-mix(in srgb, var(--fp-stone) 60%, var(--fp-surface));
+  stroke: var(--fp-ink);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.fp-stool {
+  fill: var(--fp-surface);
+  stroke: var(--fp-ink);
+  stroke-width: 1;
+}
+
+/* --- Tomas --- */
+.fp-ut--water {
+  fill: var(--fp-water);
+  stroke: var(--fp-surface);
+  stroke-width: 1;
+}
+.fp-ut--drain {
+  fill: var(--fp-drain);
+  stroke: var(--fp-surface);
+  stroke-width: 1;
+}
+.fp-ut--extraction {
+  fill: var(--fp-extract);
+  stroke: var(--fp-surface);
+  stroke-width: 1;
+}
+.fp-ut-mark {
+  stroke: var(--fp-surface);
+  stroke-width: 1.2;
+}
+
+/* --- Rótulos y cotas --- */
+.fp-badge {
+  fill: var(--fp-ink);
+}
+.fp-badge-text {
+  fill: #fff;
+  font-weight: 700;
+  dominant-baseline: auto;
+}
+.fp-dim {
+  fill: none;
+  stroke: var(--fp-dim);
+  stroke-width: 1;
+}
+.fp-dim--room {
+  stroke-width: 1.4;
+}
+.fp-dim-tick {
+  stroke-width: 1.4;
+}
+.fp-dim--gap {
+  stroke-dasharray: 5 3;
+}
+.fp-dim-ext {
+  stroke: var(--fp-dim);
+  stroke-width: 0.6;
+  stroke-opacity: 0.6;
+}
+.fp-dim-text {
+  fill: var(--fp-dim);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--fp-stone) 55%, var(--fp-surface));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.fp-open-label,
+.fp-note {
+  fill: var(--fp-muted);
+  font-weight: 500;
+}
+.fp-scale-a {
+  fill: var(--fp-ink);
+}
+.fp-scale-b {
+  fill: var(--fp-surface);
+  stroke: var(--fp-ink);
+  stroke-width: 1;
+}
+
+/* --- Miniatura --- */
+.fp--compact .fp-mod,
+.fp--compact .fp-island,
+.fp--compact .fp-overhang {
+  stroke-width: 0.7;
+}
+.fp--compact .fp-door-swing,
+.fp--compact .fp-counter {
+  display: none;
+}
+
+/* --- Aparición del trazo (opcional, solo con movimiento permitido) --- */
+@media (prefers-reduced-motion: no-preference) {
+  .fp:not(.fp--compact) .fp-mod {
+    animation: fp-in 0.45s ease-out both;
+  }
+}
+@keyframes fp-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- Leyenda --- */
+.fp-legend__title {
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+.fp-legend__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 0.85rem;
+  color: var(--c-ink, #1d211f);
+}
+.fp-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fp-legend__sw {
+  flex: none;
+  --fp-ink: var(--c-ink, #1d211f);
+  --fp-muted: var(--c-ink-muted, #555b57);
+  --fp-surface: var(--c-surface, #fff);
+  --fp-stone: var(--c-surface-alt, #ece6dc);
+  --fp-accent: var(--c-accent, #2f5a4c);
+  --fp-accent-soft: var(--c-accent-soft, #e1ebe5);
+  --fp-dim: var(--c-highlight, #a2492f);
+  --fp-water: #1f6aa5;
+  --fp-drain: #5d636c;
+  --fp-extract: #a56a00;
+}
+.fp-legend__sw * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* --- Impresión: blanco, negro y gris --- */
+@media print {
+  .fp {
+    --fp-ink: #000;
+    --fp-muted: #333;
+    --fp-surface: #fff;
+    --fp-stone: #e6e6e6;
+    --fp-accent: #000;
+    --fp-accent-soft: #fff;
+    --fp-dim: #000;
+    --fp-water: #000;
+    --fp-drain: #555;
+    --fp-extract: #888;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .fp-floor,
+  .fp-gap {
+    fill: #fff;
+  }
+  .fp-dim-text {
+    stroke: #fff;
+  }
+  .fp-mod--tall {
+    fill: #f0f0f0;
+  }
+  .fp * {
+    animation: none !important;
+  }
+  .fp-sheet .fp {
+    width: 100%;
+    max-height: 185mm;
+  }
+}

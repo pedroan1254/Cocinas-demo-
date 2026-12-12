@@ -1,4 +1,12 @@
-import { BASE_MODULE_TYPES, UPPER_TYPES, WALL_IDS } from "../../schema/design";
+import {
+  COUNTERTOP_IDS,
+  DOOR_STYLE_IDS,
+  FLOOR_IDS,
+  FRONT_IDS,
+  HANDLE_IDS,
+  TILE_IDS,
+} from "../../config/catalog";
+import { BASE_MODULE_TYPES, LAYOUT_TYPES, UPPER_TYPES, WALL_IDS } from "../../schema/design";
 
 /**
  * JSON Schema estricto de la herramienta create_kitchen_layout.
@@ -29,13 +37,10 @@ const baseModule = obj({
 });
 
 export const KITCHEN_TOOL_NAME = "create_kitchen_layout";
+export const REFINE_TOOL_NAME = "update_kitchen_layout";
 
-export const KITCHEN_TOOL = {
-  name: KITCHEN_TOOL_NAME,
-  description:
-    "Devuelve la distribución completa de la cocina: tramos de muebles bajos y columnas por pared, muebles altos, isla o península (o null), iluminación y notas para el cliente. Debe cumplir todas las reglas del sistema.",
-  strict: true,
-  input_schema: obj({
+/** Campos de distribución compartidos por create_kitchen_layout y update_kitchen_layout. */
+const layoutProperties: Record<string, JsonSchema> = {
     runs: {
       type: "array",
       description: "Tramos de muebles bajos y columnas, uno por fila continua de muebles.",
@@ -88,5 +93,51 @@ export const KITCHEN_TOOL = {
       summary: { type: "string", description: "Justificación breve del diseño para el cliente (2-4 frases, en español)." },
       warnings: { type: "array", items: { type: "string" }, description: "Avisos útiles para el cliente." },
     }),
+};
+
+export const KITCHEN_TOOL = {
+  name: KITCHEN_TOOL_NAME,
+  description:
+    "Devuelve la distribución completa de la cocina: tramos de muebles bajos y columnas por pared, muebles altos, isla o península (o null), iluminación y notas para el cliente. Debe cumplir todas las reglas del sistema.",
+  strict: true,
+  input_schema: obj(layoutProperties),
+} as const;
+
+const enumOf = (values: readonly string[], description: string): JsonSchema => ({ type: "string", enum: [...values], description });
+
+export const REFINE_TOOL = {
+  name: REFINE_TOOL_NAME,
+  description:
+    "Aplica los cambios que pide el cliente al diseño actual y devuelve el diseño completo ya modificado, junto con una respuesta breve para el cliente. Solo se llama si hay algo que cambiar; si la petición es una pregunta, se responde con texto.",
+  strict: true,
+  input_schema: obj({
+    reply: { type: "string", description: "Respuesta breve para el cliente (máximo unos 600 caracteres), en español, de tú, explicando qué has cambiado." },
+    brief: obj(
+      {
+        layout: enumOf(LAYOUT_TYPES, "Distribución resultante (repite la actual si no cambia)."),
+        appliances: obj({
+          fridge: enumOf(["integrated", "freestanding"], "Nevera"),
+          oven: enumOf(["under-counter", "column"], "Horno"),
+          hob: enumOf(["induction", "gas"], "Placa"),
+          hood: { type: "boolean" },
+          dishwasher: { type: "boolean" },
+          microwave: enumOf(["none", "column", "upper"], "Microondas"),
+          sink: enumOf(["single", "double"], "Fregadero"),
+        }),
+      },
+      "Preferencias resultantes. Repite los valores actuales si no cambian.",
+    ),
+    materials: obj(
+      {
+        front: enumOf(FRONT_IDS, "Frentes"),
+        doorStyle: enumOf(DOOR_STYLE_IDS, "Estilo de puerta"),
+        handle: enumOf(HANDLE_IDS, "Tirador"),
+        countertop: enumOf(COUNTERTOP_IDS, "Encimera"),
+        floor: enumOf(FLOOR_IDS, "Suelo"),
+        tile: enumOf(TILE_IDS, "Azulejo"),
+      },
+      "Los 6 acabados resultantes. Repite los actuales si no cambian.",
+    ),
+    ...layoutProperties,
   }),
 } as const;

@@ -77,6 +77,9 @@ cp .env.example .env
 | `ALLOWED_ORIGINS` | Orígenes permitidos además del propio dominio, separados por comas. |
 | `TRUST_PROXY` | Número de proxies delante de la app (normalmente `1`) para leer la IP real. |
 | `LIMIT_*` | Límites de uso: diseños por sesión y por IP al día y ráfaga por minuto. |
+| `LIMIT_REFINES_PER_DAY_SESSION` | Ajustes con Nova (chat) por sesión y día (por defecto 25). Comparten con los diseños el límite diario y la ráfaga por IP. |
+| `LIMIT_VARIANTS_PER_DAY_SESSION` | Peticiones de variantes (3 diseños cada una) por sesión y día (por defecto 4). |
+| `LIMIT_CHAT_MAX_CHARS` | Longitud máxima de cada mensaje del chat de ajustes (por defecto 500). |
 | `AI_PRICE_*` | Precios por millón de tokens para estimar el coste de cada diseño. |
 | `USAGE_LOG_FILE` | Archivo JSONL con uso y coste por diseño (por defecto `logs/usage.jsonl`). |
 

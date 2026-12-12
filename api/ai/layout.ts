@@ -1,7 +1,10 @@
 import { z } from "zod";
 import {
+  AppliancesSchema,
   BaseModuleTypeSchema,
+  LayoutTypeSchema,
   LightingSchema,
+  MaterialsSchema,
   UpperTypeSchema,
   WallIdSchema,
   type KitchenDesign,
@@ -69,6 +72,14 @@ export const AiLayoutSchema = z.object({
   }),
 });
 export type AiLayout = z.infer<typeof AiLayoutSchema>;
+
+/** Salida de update_kitchen_layout: distribución nueva, respuesta y preferencias/acabados resultantes. */
+export const AiRefineSchema = AiLayoutSchema.extend({
+  reply: z.string().max(2000),
+  brief: z.object({ layout: LayoutTypeSchema, appliances: AppliancesSchema }),
+  materials: MaterialsSchema,
+});
+export type AiRefine = z.infer<typeof AiRefineSchema>;
 
 const withDefaults = (m: AiModule) => ({ ...m, height: 0, appliance: null });
 

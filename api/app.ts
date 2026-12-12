@@ -1,17 +1,30 @@
+import { z } from "zod";
 import express, { type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import compression from "compression";
-import Anthropic from "@anthropic-ai/sdk";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { requestFromDesign, refineRequestSchema, VariantsRequestSchema } from "../schema/refine";
 import { DesignRequestSchema } from "../schema/request";
 import { runDesign, DesignFailure, type ProgressStep } from "./ai/designService";
 import { estimateCostUsd, type LayoutModel } from "./ai/model";
+import { runRefine } from "./ai/refineService";
+import { runVariants } from "./ai/variants";
 import type { ServerConfig } from "./env";
 import { describeError, log, logUsage } from "./log";
 import { MESSAGES } from "./messages";
-import { QuotaStore } from "./http/quota";
+import { clientMessageFor } from "./http/clientError";
+import { QuotaStore, reserveQuota, type QuotaDenied } from "./http/quota";
 import { ensureSession } from "./http/session";
+import { openNdjson } from "./http/stream";
+
+/** Rutas con flujo NDJSON: no se comprimen para no retrasar el progreso. */
+const STREAMING_PATHS = ["/api/design", "/api/refine", "/api/variants"];
+
+const validationError = (error: z.ZodError) => ({
+  error: MESSAGES.invalidInput,
+  fields: error.issues.slice(0, 20).map((i) => ({ path: i.path.join("."), message: i.message })),
+});
 
 export interface AppDeps {
   config: ServerConfig;
@@ -50,7 +63,7 @@ export function createApp({ config, model, quota = new QuotaStore(), staticDir }
   app.use(
     compression({
       // El diseño se envía como flujo de progreso: no se comprime para no retrasarlo.
-      filter: (req, res) => !req.path.startsWith("/api/design") && compression.filter(req, res),
+      filter: (req, res) => !STREAMING_PATHS.some((p) => req.path.startsWith(p)) && compression.filter(req, res),
     }),
   );
 
@@ -87,54 +100,60 @@ export function createApp({ config, model, quota = new QuotaStore(), staticDir }
     res.json({ ok: true });
   });
 
+  const remaining = (key: string, limit: number) => ({ limit, remaining: Math.max(0, limit - quota.used(key)) });
+
   app.get("/api/quota", (req, res) => {
     const sid = ensureSession(req, res, config.sessionSecret, config.isProduction);
-    const limit = config.limits.designsPerDayPerSession;
-    res.json({ limit, remaining: Math.max(0, limit - quota.used(`s:${sid}`)) });
+    const { limits } = config;
+    res.json({
+      ...remaining(`s:${sid}`, limits.designsPerDayPerSession),
+      refine: remaining(`r:${sid}`, limits.refinesPerDayPerSession),
+      variants: remaining(`v:${sid}`, limits.variantsPerDayPerSession),
+    });
   });
+
+  /**
+   * Comprueba y consume el cupo (sesión + IP + ráfaga). Si no hay cupo ya ha respondido 429
+   * y devuelve null; si lo hay, devuelve cómo reembolsarlo y cuánto queda.
+   */
+  const takeQuota = (
+    req: Request,
+    res: Response,
+    q: { sessionKey: string; sessionLimit: number; sessionMessage: string },
+  ): { refund: () => void; remaining: () => { limit: number; remaining: number } } | null => {
+    const ip = ipOf(req);
+    const reserved = reserveQuota(quota, {
+      sessionKey: q.sessionKey,
+      sessionLimit: q.sessionLimit,
+      ipKey: `ip:${ip}`,
+      ipLimit: config.limits.designsPerDayPerIp,
+      burstLimit: config.limits.burstPerMinutePerIp,
+    });
+    if (!reserved.ok) {
+      const messages: Record<QuotaDenied, string> = { session: q.sessionMessage, ip: MESSAGES.quotaIp, burst: MESSAGES.burst };
+      res.status(429).json({ error: messages[reserved.reason] });
+      return null;
+    }
+    return { refund: reserved.refund, remaining: () => remaining(q.sessionKey, q.sessionLimit) };
+  };
+
+  const costOf = (usage: Parameters<typeof estimateCostUsd>[0]) => Number(estimateCostUsd(usage, config.ai.pricing).toFixed(5));
+  const modelName = () => (model.kind === "ai" ? config.ai.model : model.kind);
 
   app.post("/api/design", async (req, res) => {
     const sid = ensureSession(req, res, config.sessionSecret, config.isProduction);
-    const ip = ipOf(req);
 
     const parsed = DesignRequestSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
-        error: MESSAGES.invalidInput,
-        fields: parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.join("."), message: i.message })),
-      });
+      res.status(400).json(validationError(parsed.error));
       return;
     }
 
     const sKey = `s:${sid}`;
-    const ipKey = `ip:${ip}`;
-    if (quota.used(sKey) >= config.limits.designsPerDayPerSession) {
-      res.status(429).json({ error: MESSAGES.quotaSession });
-      return;
-    }
-    if (quota.used(ipKey) >= config.limits.designsPerDayPerIp) {
-      res.status(429).json({ error: MESSAGES.quotaIp });
-      return;
-    }
-    if (!quota.burst(ipKey, config.limits.burstPerMinutePerIp)) {
-      res.status(429).json({ error: MESSAGES.burst });
-      return;
-    }
-    quota.consume(sKey);
-    quota.consume(ipKey);
+    const q = takeQuota(req, res, { sessionKey: sKey, sessionLimit: config.limits.designsPerDayPerSession, sessionMessage: MESSAGES.quotaSession });
+    if (!q) return;
 
-    const controller = new AbortController();
-    res.on("close", () => {
-      if (!res.writableEnded) controller.abort();
-    });
-
-    res.status(200);
-    res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-    res.setHeader("X-Accel-Buffering", "no");
-    res.flushHeaders();
-    const send = (obj: unknown) => {
-      if (!res.writableEnded) res.write(JSON.stringify(obj) + "\n");
-    };
+    const { send, controller } = openNdjson(res);
 
     const started = Date.now();
     try {
@@ -143,27 +162,22 @@ export function createApp({ config, model, quota = new QuotaStore(), staticDir }
         signal: controller.signal,
         onProgress: (step: ProgressStep, attempt: number) => send({ type: "progress", step, attempt }),
       });
-      const costUsd = estimateCostUsd(outcome.usage, config.ai.pricing);
       await logUsage(config.logs.usageFile, {
         event: "design",
         designId: outcome.design.id,
         session: sid.slice(0, 8),
         mode: model.kind,
-        model: model.kind === "ai" ? config.ai.model : model.kind,
+        model: modelName(),
         layout: parsed.data.brief.layout,
         attempts: outcome.attempts,
         errors: outcome.report.errors.length,
         warnings: outcome.report.warnings.length,
         failures: outcome.failures,
         usage: outcome.usage,
-        costUsd: Number(costUsd.toFixed(5)),
+        costUsd: costOf(outcome.usage),
         ms: Date.now() - started,
       });
-      send({
-        type: "result",
-        design: outcome.design,
-        quota: { limit: config.limits.designsPerDayPerSession, remaining: Math.max(0, config.limits.designsPerDayPerSession - quota.used(sKey)) },
-      });
+      send({ type: "result", design: outcome.design, quota: q.remaining() });
     } catch (err) {
       if (controller.signal.aborted) {
         log("info", "design_aborted", { session: sid.slice(0, 8) });
@@ -171,18 +185,135 @@ export function createApp({ config, model, quota = new QuotaStore(), staticDir }
         const message = clientMessageFor(err);
         log("error", "design_failed", { session: sid.slice(0, 8), ms: Date.now() - started, ...describeError(err) });
         if (err instanceof DesignFailure) {
-          await logUsage(config.logs.usageFile, {
-            event: "design_failed",
-            session: sid.slice(0, 8),
-            usage: err.usage,
-            costUsd: Number(estimateCostUsd(err.usage, config.ai.pricing).toFixed(5)),
-          });
+          await logUsage(config.logs.usageFile, { event: "design_failed", session: sid.slice(0, 8), usage: err.usage, costUsd: costOf(err.usage) });
         }
         send({ type: "error", message });
       }
       // No se cobra al cliente un diseño que no ha recibido.
-      quota.refund(sKey);
-      quota.refund(ipKey);
+      q.refund();
+    } finally {
+      if (!res.writableEnded) res.end();
+    }
+  });
+
+  const refineSchema = refineRequestSchema(config.limits.chatMaxChars);
+
+  app.post("/api/refine", async (req, res) => {
+    const sid = ensureSession(req, res, config.sessionSecret, config.isProduction);
+
+    const parsed = refineSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(validationError(parsed.error));
+      return;
+    }
+    const { design, message, history = [] } = parsed.data;
+    const designReq = DesignRequestSchema.safeParse(requestFromDesign(design));
+    if (!designReq.success) {
+      res.status(400).json(validationError(designReq.error));
+      return;
+    }
+
+    const q = takeQuota(req, res, {
+      sessionKey: `r:${sid}`,
+      sessionLimit: config.limits.refinesPerDayPerSession,
+      sessionMessage: MESSAGES.quotaRefine,
+    });
+    if (!q) return;
+
+    const { send, controller } = openNdjson(res);
+
+    const started = Date.now();
+    try {
+      const outcome = await runRefine(designReq.data, { design, message, history }, model, {
+        maxRetries: config.ai.designRetries,
+        signal: controller.signal,
+        onProgress: (step, attempt) => send({ type: "progress", step, attempt }),
+      });
+      await logUsage(config.logs.usageFile, {
+        event: "refine",
+        designId: outcome.design.id,
+        session: sid.slice(0, 8),
+        mode: model.kind,
+        model: modelName(),
+        changed: outcome.changed,
+        attempts: outcome.attempts,
+        errors: outcome.errors,
+        warnings: outcome.warnings,
+        failures: outcome.failures,
+        usage: outcome.usage,
+        costUsd: costOf(outcome.usage),
+        ms: Date.now() - started,
+      });
+      send({ type: "result", design: outcome.design, reply: outcome.reply, changed: outcome.changed, quota: q.remaining() });
+    } catch (err) {
+      if (controller.signal.aborted) {
+        log("info", "refine_aborted", { session: sid.slice(0, 8) });
+      } else {
+        log("error", "refine_failed", { session: sid.slice(0, 8), ms: Date.now() - started, ...describeError(err) });
+        if (err instanceof DesignFailure) {
+          await logUsage(config.logs.usageFile, { event: "refine_failed", session: sid.slice(0, 8), usage: err.usage, costUsd: costOf(err.usage) });
+        }
+        send({ type: "error", message: clientMessageFor(err, MESSAGES.refineFailed) });
+      }
+      q.refund();
+    } finally {
+      if (!res.writableEnded) res.end();
+    }
+  });
+
+  app.post("/api/variants", async (req, res) => {
+    const sid = ensureSession(req, res, config.sessionSecret, config.isProduction);
+
+    const parsed = VariantsRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(validationError(parsed.error));
+      return;
+    }
+    const designReq = DesignRequestSchema.safeParse(requestFromDesign(parsed.data.design));
+    if (!designReq.success) {
+      res.status(400).json(validationError(designReq.error));
+      return;
+    }
+
+    const q = takeQuota(req, res, {
+      sessionKey: `v:${sid}`,
+      sessionLimit: config.limits.variantsPerDayPerSession,
+      sessionMessage: MESSAGES.quotaVariants,
+    });
+    if (!q) return;
+
+    const { send, controller } = openNdjson(res);
+
+    const started = Date.now();
+    try {
+      const outcome = await runVariants(designReq.data, model, {
+        maxRetries: config.ai.designRetries,
+        signal: controller.signal,
+        onProgress: (index, step, attempt) => send({ type: "progress", index, step, attempt }),
+        onVariant: (index, d, design) => send({ type: "variant", index, id: d.id, label: d.label, design }),
+        onError: (index, d, err) => {
+          log("error", "variant_failed", { session: sid.slice(0, 8), variant: d.id, ...describeError(err) });
+          send({ type: "variant-error", index, id: d.id, label: d.label, message: clientMessageFor(err, MESSAGES.variantsFailed) });
+        },
+      });
+      await logUsage(config.logs.usageFile, {
+        event: "variants",
+        session: sid.slice(0, 8),
+        mode: model.kind,
+        model: modelName(),
+        succeeded: outcome.succeeded,
+        failed: outcome.failed,
+        usage: outcome.usage,
+        costUsd: costOf(outcome.usage),
+        ms: Date.now() - started,
+      });
+      // Si no llega ninguna variante, no se cobra la petición.
+      if (outcome.succeeded === 0 || controller.signal.aborted) q.refund();
+      if (!controller.signal.aborted) send({ type: "done", quota: q.remaining() });
+    } catch (err) {
+      log("error", "variants_failed", { session: sid.slice(0, 8), ms: Date.now() - started, ...describeError(err) });
+      q.refund();
+      if (!controller.signal.aborted) send({ type: "error", message: MESSAGES.variantsFailed });
     } finally {
       if (!res.writableEnded) res.end();
     }
@@ -216,15 +347,4 @@ export function createApp({ config, model, quota = new QuotaStore(), staticDir }
   });
 
   return app;
-}
-
-function clientMessageFor(err: unknown): string {
-  if (err instanceof Anthropic.APIConnectionTimeoutError) return MESSAGES.timeout;
-  if (err instanceof Anthropic.RateLimitError) return MESSAGES.busy;
-  if (err instanceof Anthropic.InternalServerError) return MESSAGES.busy;
-  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.NotFoundError) {
-    return MESSAGES.unavailable;
-  }
-  if (err instanceof Anthropic.APIConnectionError) return MESSAGES.busy;
-  return MESSAGES.designFailed;
 }

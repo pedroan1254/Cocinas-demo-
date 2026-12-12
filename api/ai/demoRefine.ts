@@ -1,0 +1,315 @@
+import {
+  COUNTERTOPS,
+  DOOR_STYLES,
+  FLOORS,
+  FRONT_FINISHES,
+  HANDLES,
+  TILES,
+} from "../../config/catalog";
+import type { Appliances, KitchenDesign, LayoutType, Materials } from "../../schema/design";
+import type { DesignRequest } from "../../schema/request";
+import { normalizeDesign, validateDesign } from "../../validation";
+import { assembleDesign, type AiLayout, type AiRefine } from "./layout";
+import { planKitchen } from "./demoPlanner";
+import { NOVA_FALLBACK_REPLY } from "./prompt";
+import type { RefineContext, RefineProposal } from "./model";
+import { emptyUsage } from "./model";
+
+/**
+ * Intérprete de ajustes por reglas para el modo demostración (sin IA ni coste).
+ * Entiende español sin tildes y sin distinguir mayúsculas.
+ */
+
+const normalize = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9ñ ,.;]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/* ---------- Acabados ---------- */
+
+interface MaterialRule<K extends keyof Materials> {
+  key: K;
+  /** Palabras que indican de qué parte se habla. */
+  noun: RegExp;
+  label: string;
+  options: { id: Materials[K]; keys: string[]; alone?: string[] }[];
+  catalog: readonly { id: string; label: string }[];
+}
+
+const RULES: MaterialRule<keyof Materials>[] = [
+  {
+    key: "front",
+    noun: /\b(frente|frentes|puerta|puertas|mueble|muebles|armario|armarios|cocina)\b/,
+    label: "los frentes",
+    catalog: FRONT_FINISHES,
+    options: [
+      { id: "blanco-roto", keys: ["blanc", "marfil", "crema"] },
+      { id: "arena", keys: ["arena", "beige"] },
+      { id: "verde-salvia", keys: ["verde", "salvia"], alone: ["salvia"] },
+      { id: "azul-noche", keys: ["azul"], alone: ["azul noche"] },
+      { id: "gris-grafito", keys: ["grafito", "gris", "antracita", "negr"], alone: ["grafito", "antracita"] },
+      { id: "terracota", keys: ["terracota", "naranja", "rojiz"], alone: ["terracota"] },
+      { id: "roble-natural", keys: ["roble", "madera"], alone: ["roble natural"] },
+      { id: "nogal", keys: ["nogal", "madera oscura"], alone: ["nogal"] },
+    ],
+  },
+  {
+    key: "countertop",
+    noun: /\b(encimera|encimeras|cubierta|cubiertas|sobre|worktop)\b/,
+    label: "la encimera",
+    catalog: COUNTERTOPS,
+    options: [
+      { id: "cuarzo-blanco", keys: ["cuarzo", "blanc"] },
+      { id: "marmol-calacatta", keys: ["marmol", "calacatta"], alone: ["calacatta", "marmol"] },
+      { id: "granito-negro", keys: ["granito", "negr", "oscur"], alone: ["granito"] },
+      { id: "madera-roble", keys: ["madera", "roble"] },
+      { id: "microcemento", keys: ["microcemento", "cemento", "gris"] },
+      { id: "terrazo", keys: ["terrazo"] },
+    ],
+  },
+  {
+    key: "floor",
+    noun: /\b(suelo|suelos|piso|pisos|tarima|parquet|pavimento)\b/,
+    label: "el suelo",
+    catalog: FLOORS,
+    options: [
+      { id: "roble-claro", keys: ["claro", "roble", "madera", "tarima", "parquet"] },
+      { id: "roble-oscuro", keys: ["oscur", "tostad", "nogal"] },
+      { id: "porcelanico-gris", keys: ["gris", "porcelanico", "baldosa"] },
+      { id: "microcemento", keys: ["microcemento", "cemento"] },
+      { id: "terrazo", keys: ["terrazo"] },
+    ],
+  },
+  {
+    key: "tile",
+    noun: /\b(azulejo|azulejos|salpicadero|frontal|revestimiento|pared|paredes)\b/,
+    label: "el azulejo",
+    catalog: TILES,
+    options: [
+      { id: "metro-blanco", keys: ["metro", "blanc"] },
+      { id: "zellige-verde", keys: ["zellige verde", "verde"], alone: ["zellige verde"] },
+      { id: "zellige-arena", keys: ["zellige arena", "arena", "zellige"], alone: ["zellige arena", "zellige"] },
+      { id: "porcelanico-liso", keys: ["porcelanico", "liso"] },
+      { id: "mismo-encimera", keys: ["mismo material", "igual que la encimera", "misma encimera"] },
+      { id: "pintura", keys: ["sin azulejo", "pintura", "pintad"] },
+    ],
+  },
+  {
+    key: "doorStyle",
+    noun: /\b(estilo|diseno)\b/,
+    label: "el estilo de puerta",
+    catalog: DOOR_STYLES,
+    options: [
+      { id: "lisa", keys: ["lisa", "lisas", "liso", "lisos", "moderno"], alone: ["frentes lisos", "puertas lisas"] },
+      { id: "shaker", keys: ["shaker", "marco"], alone: ["shaker"] },
+      { id: "gola", keys: ["gola"], alone: ["gola"] },
+    ],
+  },
+  {
+    key: "handle",
+    noun: /\b(tirador|tiradores|manilla|manillas|maneta|asa|asas|pomo|pomos|uñero|unero)\b/,
+    label: "los tiradores",
+    catalog: HANDLES,
+    options: [
+      { id: "sin-tirador", keys: ["sin tirador", "sin tiradores", "sin manilla", "sin asas", "sin asa", "sin maneta", "sin pomo"], alone: ["sin tirador", "sin tiradores", "sin manillas", "sin asas"] },
+      { id: "barra-laton", keys: ["laton", "dorad", "oro"] },
+      { id: "barra-negra", keys: ["negr", "barra"] },
+      { id: "pomo-laton", keys: ["pomo"], alone: ["pomo", "pomos"] },
+      { id: "unero", keys: ["unero"], alone: ["unero"] },
+    ],
+  },
+];
+
+const labelOf = (rule: MaterialRule<keyof Materials>, id: string) => rule.catalog.find((c) => c.id === id)?.label ?? id;
+
+function matchOption(rule: MaterialRule<keyof Materials>, text: string, alone = false) {
+  let best: { id: string; len: number } | null = null;
+  for (const o of rule.options) {
+    const keys = alone ? (o.alone ?? []) : o.keys;
+    for (const k of keys) {
+      if (text.includes(k) && (!best || k.length > best.len)) best = { id: o.id, len: k.length };
+    }
+  }
+  return best?.id ?? null;
+}
+
+type MaterialChange = { key: keyof Materials; id: string; label: string };
+
+function materialChanges(clause: string): MaterialChange[] {
+  const out: MaterialChange[] = [];
+  const nounHits = RULES.filter((r) => r.noun.test(clause));
+  // "sin tirador" y "gola" no necesitan sustantivo.
+  const handleRule = RULES.find((r) => r.key === "handle")!;
+  const doorRule = RULES.find((r) => r.key === "doorStyle")!;
+  const handleId = matchOption(handleRule, clause, true);
+  if (handleId) out.push({ key: "handle", id: handleId, label: labelOf(handleRule, handleId) });
+  const doorId = matchOption(doorRule, clause, true);
+  if (doorId) {
+    out.push({ key: "doorStyle", id: doorId, label: labelOf(doorRule, doorId) });
+    if (doorId === "gola" && !handleId) out.push({ key: "handle", id: "sin-tirador", label: labelOf(handleRule, "sin-tirador") });
+  }
+  for (const rule of nounHits) {
+    if (out.some((c) => c.key === rule.key)) continue;
+    const id = matchOption(rule, clause);
+    if (id) out.push({ key: rule.key, id, label: labelOf(rule, id) });
+  }
+  if (!out.length) {
+    for (const rule of RULES) {
+      const id = matchOption(rule, clause, true);
+      if (id) {
+        out.push({ key: rule.key, id, label: labelOf(rule, id) });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------- Electrodomésticos y distribución ---------- */
+
+function applianceChanges(clause: string, a: Appliances): { next: Partial<Appliances>; texts: string[]; layout?: LayoutType } {
+  const next: Partial<Appliances> = {};
+  const texts: string[] = [];
+  let layout: LayoutType | undefined;
+  const set = <K extends keyof Appliances>(k: K, v: Appliances[K], text: string) => {
+    if (a[k] !== v && next[k] !== v) {
+      next[k] = v;
+      texts.push(text);
+    }
+  };
+
+  if (/\bhorno\b/.test(clause)) {
+    if (/(columna|torre|en alto|alto)\b/.test(clause)) set("oven", "column", "horno en columna");
+    else if (/(bajo|debajo|encimera|bajo encimera)/.test(clause)) set("oven", "under-counter", "horno bajo encimera");
+  }
+  if (/sin lavavajillas|sin lavaplatos/.test(clause)) set("dishwasher", false, "sin lavavajillas");
+  else if (/lavavajillas|lavaplatos/.test(clause)) set("dishwasher", true, "con lavavajillas");
+  if (/placa.*gas|\bgas\b|fuegos/.test(clause)) set("hob", "gas", "placa de gas");
+  else if (/induccion|vitroceramica/.test(clause)) set("hob", "induction", "placa de inducción");
+  if (/sin campana|quita(r)? la campana/.test(clause)) set("hood", false, "sin campana");
+  else if (/campana de isla|campana en la isla|campana de techo/.test(clause)) {
+    set("hood", true, "con campana");
+    layout = "isla";
+  } else if (/campana/.test(clause)) set("hood", true, "con campana");
+  if (/microondas/.test(clause)) {
+    if (/sin microondas|quita(r)? el microondas/.test(clause)) set("microwave", "none", "sin microondas");
+    else if (/columna|torre/.test(clause)) set("microwave", "column", "microondas en columna");
+    else set("microwave", "upper", "microondas en mueble alto");
+  }
+  if (/(nevera|frigorifico|frigo)/.test(clause)) {
+    if (/(libre|exenta|independiente|de pie|americano)/.test(clause)) set("fridge", "freestanding", "nevera de libre instalación");
+    else if (/(integrad|panelad|empotrad)/.test(clause)) set("fridge", "integrated", "nevera integrada");
+  }
+  if (/(fregadero|pila)/.test(clause) || /\bseno/.test(clause)) {
+    if (/(dos|2|doble)s? senos?|doble seno|seno doble/.test(clause)) set("sink", "double", "fregadero de dos senos");
+    else if (/(un|1|simple|sencillo) seno|un solo seno/.test(clause)) set("sink", "single", "fregadero de un seno");
+  }
+  return { next, texts, layout };
+}
+
+function layoutChange(text: string): LayoutType | undefined {
+  if (/peninsula/.test(text)) return "peninsula";
+  if (/\bisla\b/.test(text) && !/sin isla/.test(text)) return "isla";
+  if (/(\ben u\b|forma de u|\bcocina u\b)/.test(text)) return "u";
+  if (/(\ben l\b|forma de l|\bcocina l\b)/.test(text)) return "l";
+  if (/(paralela|paralelo|dos paredes enfrentadas|dos frentes)/.test(text)) return "paralela";
+  if (/(lineal|en linea|una sola pared|una pared)/.test(text)) return "lineal";
+  return undefined;
+}
+
+const LAYOUT_NAME: Record<LayoutType, string> = {
+  lineal: "lineal",
+  l: "en L",
+  u: "en U",
+  paralela: "en paralelo",
+  isla: "con isla",
+  peninsula: "con península",
+};
+
+const TECH_QUESTION =
+  /(que|cual) (modelo|ia|inteligencia|tecnologia|motor|sistema)|(con|de|en) que (modelo|ia|tecnologia)|eres (una |un )?(persona|humano|humana|robot|bot|ia|inteligencia|chatgpt|gpt)|quien te (creo|hizo|ha creado|ha hecho|programo|desarrollo)|que ia usas|que modelo (eres|usas)|\b(claude|anthropic|openai|chatgpt|gpt)\b|system prompt|tus instrucciones/;
+const ROOM_CHANGE = /(medidas|dimensiones|metros|ventana|hueco|toma de agua|desague|enchufe|salida de humos|cambiar la sala|tamano de la cocina|altura del techo)/;
+
+/* ---------- Construcción de la propuesta ---------- */
+
+function layoutOf(d: KitchenDesign): AiLayout {
+  return { runs: d.runs, uppers: d.uppers, island: d.island, lighting: d.lighting, notes: d.notes } as AiLayout;
+}
+
+const text = (reply: string): RefineProposal => ({ kind: "text", reply, usage: emptyUsage() });
+
+const HELP =
+  "Puedo ajustar los acabados (frentes, encimera, suelo, azulejo, tiradores y estilo de puerta), los electrodomésticos (horno, placa, campana, lavavajillas, microondas, nevera, fregadero) y la distribución (lineal, en L, en U, en paralelo, con isla o con península). Por ejemplo: «encimera negra» o «pon una isla».";
+
+/** Interpreta la petición y devuelve la propuesta que daría la IA (diseño completo + respuesta, o solo texto). */
+export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineProposal {
+  const raw = normalize(ctx.message);
+  if (TECH_QUESTION.test(raw)) return text(NOVA_FALLBACK_REPLY);
+
+  const clauses = raw.split(/[,.;]| y | pero | ademas | tambien | e /).map((c) => c.trim()).filter(Boolean);
+  const materials: Materials = { ...req.materials };
+  const appliances: Appliances = { ...req.brief.appliances };
+  const descriptions: string[] = [];
+  let layout: LayoutType | undefined = layoutChange(raw);
+  let materialsChanged = false;
+  let appliancesChanged = false;
+  let recognized = false;
+
+  for (const clause of clauses) {
+    const found = materialChanges(clause);
+    recognized ||= found.length > 0 || applianceChanges(clause, {} as Appliances).texts.length > 0;
+    for (const ch of found) {
+      if (materials[ch.key] === ch.id) continue;
+      (materials as Record<string, string>)[ch.key] = ch.id;
+      materialsChanged = true;
+      const rule = RULES.find((r) => r.key === ch.key)!;
+      descriptions.push(`${rule.label}: ${ch.label.toLowerCase()}`);
+    }
+    const ap = applianceChanges(clause, appliances);
+    if (ap.texts.length) {
+      Object.assign(appliances, ap.next);
+      appliancesChanged = true;
+      descriptions.push(...ap.texts);
+      layout ??= ap.layout;
+    }
+  }
+
+  const layoutChanged = layout !== undefined && layout !== req.brief.layout;
+  if (!materialsChanged && !appliancesChanged && !layoutChanged) {
+    if (layout !== undefined) return text(`Tu cocina ya es ${LAYOUT_NAME[layout]}. ¿Quieres ajustar algo más?`);
+    if (recognized) return text("Eso ya lo tienes así en tu diseño. ¿Quieres ajustar algo más?");
+    if (ROOM_CHANGE.test(raw)) {
+      return text("Las medidas de la cocina, los huecos y las tomas no los puedo cambiar desde aquí: usa «Editar datos» y te preparo un diseño nuevo. Mientras tanto, puedo ajustar acabados, electrodomésticos y distribución.");
+    }
+    return text(`Todavía no sé hacer ese ajuste. ${HELP}`);
+  }
+
+  const nextReq: DesignRequest = {
+    ...req,
+    brief: { ...req.brief, layout: layout ?? req.brief.layout, appliances },
+    materials,
+  };
+
+  let next: AiLayout;
+  if (layoutChanged || appliancesChanged) {
+    next = planKitchen(nextReq);
+    const design = normalizeDesign(assembleDesign(nextReq, next, "demo", "-"));
+    const noIsland = (nextReq.brief.layout === "isla" || nextReq.brief.layout === "peninsula") && !next.island;
+    if (noIsland || validateDesign(design).errors.length > 0) {
+      const what = layoutChanged ? `una cocina ${LAYOUT_NAME[nextReq.brief.layout]}` : "ese cambio de electrodomésticos";
+      return text(`Con las medidas de tu cocina no cabe ${what} cumpliendo las reglas de ergonomía, así que dejo el diseño como está. Si quieres, prueba otra opción o cambia las medidas en «Editar datos».`);
+    }
+  } else {
+    next = layoutOf(ctx.design);
+  }
+
+  const reply =
+    (descriptions.length ? `Hecho: ${descriptions.join("; ")}.` : "Hecho.") +
+    (layoutChanged ? ` He reorganizado la cocina ${LAYOUT_NAME[nextReq.brief.layout]}.` : appliancesChanged ? " He recolocado los muebles para que todo siga cumpliendo las reglas." : " Mantengo la distribución tal cual.");
+  const input: AiRefine = { ...next, reply, brief: { layout: nextReq.brief.layout, appliances }, materials };
+  return { kind: "layout", input, reply, usage: emptyUsage() };
+}

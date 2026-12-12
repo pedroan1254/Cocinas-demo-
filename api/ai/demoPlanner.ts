@@ -1,9 +1,9 @@
 import { ERGONOMICS } from "../../config/standards";
-import type { BaseModuleType, Opening, UpperType, WallId } from "../../schema/design";
+import { isTall, type BaseModuleType, type KitchenDesign, type Opening, type UpperType, type WallId } from "../../schema/design";
 import type { DesignRequest } from "../../schema/request";
 import { WALL_NAMES, nextWall, oppositeWall, overlap, prevWall, upperBottom, wallLength } from "../../validation/geometry";
 import { assembleDesign, type AiLayout, type AiModule } from "./layout";
-import { normalizeDesign, validateDesign } from "../../validation";
+import { normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
 
 /**
  * Planificador determinista basado en reglas. Se usa:
@@ -145,15 +145,24 @@ interface Choice {
   hobSide: "left" | "right";
   fridge: [number, "start" | "end"];
   column: [number, "start" | "end"] | null;
+  /** Columna despensa extra (solo en la variante de almacenaje). */
+  pantry?: [number, "start" | "end"] | null;
   dwLeft: boolean;
 }
 
-/**
- * Genera varias combinaciones (placa, nevera, columna y lado del lavavajillas),
- * las pasa por el normalizador y el validador, y se queda con la mejor.
- */
-export function planKitchen(req: DesignRequest): AiLayout {
-  const plans = basePlans(req);
+export type PlanVariant = "equilibrada" | "almacenaje" | "encimera";
+export interface PlanOptions {
+  variant?: PlanVariant;
+}
+
+interface Candidate {
+  layout: AiLayout;
+  design: KitchenDesign;
+  report: ValidationReport;
+}
+
+/** Genera todas las combinaciones (placa, nevera, columna, despensa y lados) ya normalizadas y validadas. */
+function* candidates(req: DesignRequest, plans: RunPlan[], withPantry: boolean): Generator<Candidate> {
   const a = req.brief.appliances;
   const hobWidth = a.hob === "gas" ? 90 : 80;
   const hobHosts = plans.map((_, i) => i).filter((i) => plans[i]!.seg.end - plans[i]!.seg.start >= hobWidth + 2 * ERGONOMICS.hobCornerMin + 20);
@@ -166,24 +175,99 @@ export function planKitchen(req: DesignRequest): AiLayout {
   });
   if (!ends.length) ends.push([0, "end"]);
   const needsColumn = a.oven === "column" || a.microwave === "column";
+  const pantries: ([number, "start" | "end"] | null)[] = withPantry ? [null, ...ends] : [null];
 
-  let best: { layout: AiLayout; score: number } | null = null;
   for (const hob of hobHosts) {
     for (const fridge of ends) {
       for (const column of needsColumn ? ends : [null]) {
-        for (const dwLeft of [true, false]) {
-          for (const hobSide of ["left", "right"] as const) {
-            const layout = buildLayout(req, plans, { hob, hobSide, fridge, column, dwLeft });
-            const design = normalizeDesign(assembleDesign(req, layout, "plan", "-"));
-            const score = validateDesign(design).score;
-            if (!best || score < best.score) best = { layout, score };
-            if (best.score === 0) return best.layout;
+        for (const pantry of pantries) {
+          for (const dwLeft of [true, false]) {
+            for (const hobSide of ["left", "right"] as const) {
+              const layout = buildLayout(req, plans, { hob, hobSide, fridge, column, pantry, dwLeft });
+              const design = normalizeDesign(assembleDesign(req, layout, "plan", "-"));
+              yield { layout, design, report: validateDesign(design) };
+            }
           }
         }
       }
     }
   }
+}
+
+/**
+ * Genera varias combinaciones (placa, nevera, columna y lado del lavavajillas),
+ * las pasa por el normalizador y el validador, y se queda con la mejor.
+ * Con `variant` elige entre las combinaciones válidas según el criterio.
+ */
+export function planKitchen(req: DesignRequest, opts: PlanOptions = {}): AiLayout {
+  const plans = basePlans(req);
+  const variant = opts.variant;
+  if (variant === "almacenaje" || variant === "encimera") return planVariant(req, plans, variant);
+
+  let best: { layout: AiLayout; score: number } | null = null;
+  for (const c of candidates(req, plans, false)) {
+    if (!best || c.report.score < best.score) best = { layout: c.layout, score: c.report.score };
+    if (best.score === 0) return best.layout;
+  }
   return best!.layout;
+}
+
+const BASE_STORAGE = new Set<BaseModuleType>(["base-doors", "base-drawers", "corner"]);
+
+/** Superficie aproximada de almacenaje (m²-equivalentes ×100): bajos, columnas despensa y altos. */
+function storageScore(d: KitchenDesign): number {
+  let total = 0;
+  const modules = [...d.runs.flatMap((r) => r.modules), ...(d.island?.modules ?? [])];
+  for (const m of modules) {
+    if (m.type === "tall-pantry") total += m.width * 2.2;
+    else if (BASE_STORAGE.has(m.type)) total += m.width * 0.9;
+  }
+  for (const u of d.uppers) if (u.type === "wall-doors") total += u.width * 0.7;
+  return total;
+}
+
+/** Tramo continuo más largo de encimera de trabajo (las columnas la interrumpen). */
+function freeWorktop(d: KitchenDesign): number {
+  let best = 0;
+  for (const run of d.runs) {
+    let cur = 0;
+    for (const m of run.modules) {
+      if (isTall(m.type)) cur = 0;
+      else best = Math.max(best, (cur += m.width));
+    }
+  }
+  return best;
+}
+
+/** Con "encimera libre" se quitan los altos de los tramos secundarios (si sigue siendo válido). */
+function withFewerUppers(req: DesignRequest, c: Candidate): Candidate {
+  const primary = c.layout.runs[0]?.wall;
+  const uppers = c.layout.uppers.filter((u) => u.type !== "wall-doors" || u.wall === primary);
+  if (uppers.length === c.layout.uppers.length) return c;
+  const layout: AiLayout = { ...c.layout, uppers, lighting: { ...c.layout.lighting, underCabinetLed: uppers.some((u) => u.type === "wall-doors") } };
+  const design = normalizeDesign(assembleDesign(req, layout, "plan", "-"));
+  const report = validateDesign(design);
+  return report.errors.length === 0 ? { layout, design, report } : c;
+}
+
+function planVariant(req: DesignRequest, plans: RunPlan[], variant: "almacenaje" | "encimera"): AiLayout {
+  const balanced = planKitchen(req);
+  let valid = [...candidates(req, plans, variant === "almacenaje")].filter((c) => c.report.errors.length === 0);
+  if (!valid.length) return balanced;
+  if (variant === "encimera") valid = valid.map((c) => withFewerUppers(req, c));
+  const metric = variant === "almacenaje" ? storageScore : (d: KitchenDesign) => freeWorktop(d) - d.uppers.filter((u) => u.type === "wall-doors").length;
+  let best = valid[0]!;
+  for (const c of valid) {
+    const diff = metric(c.design) - metric(best.design);
+    if (diff > 0.01 || (Math.abs(diff) <= 0.01 && c.report.score < best.report.score)) best = c;
+  }
+  const same = JSON.stringify(best.layout.runs) === JSON.stringify(balanced.runs) && JSON.stringify(best.layout.uppers) === JSON.stringify(balanced.uppers);
+  const note = same
+    ? " Con tus medidas no hay otra opción válida distinta para este criterio, así que esta variante coincide con la equilibrada."
+    : variant === "almacenaje"
+      ? " Esta variante prioriza el almacenaje: más columnas, muebles altos y cajones."
+      : " Esta variante deja la mayor zona de trabajo continua de encimera, con menos muebles altos.";
+  return { ...best.layout, notes: { ...best.layout.notes, summary: best.layout.notes.summary + note } };
 }
 
 function buildLayout(req: DesignRequest, basePlansList: RunPlan[], choice: Choice): AiLayout {
@@ -200,6 +284,7 @@ function buildLayout(req: DesignRequest, basePlansList: RunPlan[], choice: Choic
   };
   put(choice.fridge, "tall-fridge");
   if (choice.column) put(choice.column, "tall-oven");
+  if (choice.pantry) put(choice.pantry, "tall-pantry");
 
   const hobWidth = a.hob === "gas" ? 90 : 80;
   const widths: Widths = {
