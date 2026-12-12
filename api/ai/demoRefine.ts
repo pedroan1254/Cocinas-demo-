@@ -234,8 +234,20 @@ const LAYOUT_NAME: Record<LayoutType, string> = {
 
 const TECH_QUESTION =
   /(que|cual) (modelo|ia|inteligencia|tecnologia|motor|sistema)|(con|de|en) que (modelo|ia|tecnologia)|eres (una |un )?(persona|humano|humana|robot|bot|ia|inteligencia|chatgpt|gpt)|quien te (creo|hizo|ha creado|ha hecho|programo|desarrollo)|que ia usas|que modelo (eres|usas)|\b(claude|anthropic|openai|chatgpt|gpt)\b|system prompt|tus instrucciones/;
-const ROOM_CHANGE = /(medidas|dimensiones|metros|ventana|hueco|toma de agua|desague|enchufe|salida de humos|cambiar la sala|tamano de la cocina|altura del techo)/;
-
+const SPACE = "(sala|estancia|habitacion|cocina|pared|paredes|techo|salon|espacio)";
+/** Cambios de la sala (no de los muebles): «fregadero más ancho» o «muebles más altos» no encajan aquí porque exigen nombrar la sala. */
+const ROOM_CHANGE = new RegExp(
+  [
+    "medidas|dimensiones|metros|tamano de la cocina",
+    "techo|altura del techo",
+    `(ancho|largo|alto|altura|tamano|superficie|medida|medidas|profundidad|dimension) (de|del) (la |el |mi |nuestra )?${SPACE}`,
+    `${SPACE} (mide|miden|tiene \\d|de \\d+ (cm|centimetros|metros)|mas (grande|pequena|ancha|ancho|larga|largo|estrecha|amplia|corta))`,
+    "(hacer|haz|hazla|agrandar|ampliar|reducir|encoger|alargar|ensanchar|estrechar|cambiar|cambia|mover|mueve|derribar|tirar|quitar|quita|subir|sube|bajar|baja) (la |el |una |mi )?(sala|estancia|habitacion|pared|paredes|techo|salon)",
+    "ventana|ventanas|hueco|huecos",
+    "(mueve|mover|desplaza|desplazar|cambiar de sitio|cambia de sitio|tapiar|tapia|anadir|anade|quitar|quita|abrir|abre|cambiar|cambia) (la|una|otra|esa|esta|las|unas) (puerta|puertas) de (entrada|paso|la cocina|acceso)|(mueve|mover|desplaza|desplazar|tapiar|tapia) (la|una|otra|esa|esta) puerta\\b",
+    "toma de agua|tomas de agua|tomas|desague|enchufe|enchufes|salida de humos|humos|tuberia|tuberias|fontaneria|\\btoma\\b",
+  ].join("|"),
+);
 /* ---------- Alcance: solo cocina ---------- */
 
 /** Patrones típicos de fuera de tema, intentos de cambiar el rol o de esquivar las instrucciones (sobre texto normalizado). */

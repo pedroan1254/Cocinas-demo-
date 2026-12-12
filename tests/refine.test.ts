@@ -96,8 +96,12 @@ describe("POST /api/refine (modo demostración)", () => {
   it("preguntas de cocina no se marcan como fuera de tema", async () => {
     const { events } = await refine("¿qué altura tiene la encimera?");
     expect(events.at(-1).reply).not.toBe(MESSAGES.offTopic);
-    const room = await refine("quiero cambiar las medidas de la ventana");
-    expect(room.events.at(-1).reply).toBe(MESSAGES.roomChange);
+    for (const msg of ["quiero cambiar las medidas de la ventana", "cambia el ancho de la sala", "la cocina mide 400 de largo", "mueve la ventana", "quiero subir el techo"]) {
+      expect((await refine(msg)).events.at(-1).reply, msg).toBe(MESSAGES.roomChange);
+    }
+    for (const msg of ["fregadero más ancho", "muebles más altos"]) {
+      expect((await refine(msg)).events.at(-1).reply, msg).not.toBe(MESSAGES.roomChange);
+    }
   });
 
   it("valida la entrada: vacío, demasiado largo, historial excesivo, diseño roto", async () => {
