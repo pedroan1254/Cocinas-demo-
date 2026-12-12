@@ -19,7 +19,8 @@
 4. La IA solo devuelve JSON con la herramienta `create_kitchen_layout` (esquema estricto). La escena la construye el renderizador propio (`renderer/`).
 5. Todo lo de marca sale de `config/brand.ts`. La asistente se llama **Nova** y se presenta como «Nova, tu diseñadora de cocinas con IA».
 6. Aviso visible en la interfaz y en los PDF: «Diseños generados con inteligencia artificial. Revisa las medidas con un profesional antes de fabricar.»
-7. Interfaz en español, medidas en cm con la unidad visible, accesible (AA, teclado, `prefers-reduced-motion`) y responsive (móvil, tablet y escritorio).
+7. **Nova solo habla de la cocina del cliente.** El chat de ajustes no es un chat general: cualquier tema ajeno al diseño de cocinas (cultura general, código, redacciones, recetas, consejos personales, cambios de rol…) recibe una respuesta fija del servidor y el texto del modelo se descarta. Nova responde siempre mediante herramientas (`update_kitchen_layout` o `answer_client` con `topic`), nunca con texto libre, y sus respuestas se recortan en el servidor.
+8. Interfaz en español, medidas en cm con la unidad visible, accesible (AA, teclado, `prefers-reduced-motion`) y responsive (móvil, tablet y escritorio).
 
 ## Comandos
 
