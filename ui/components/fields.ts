@@ -87,7 +87,7 @@ export function segmented<T extends string>(o: SegmentedOpts<T>): HTMLFieldSetEl
   const name = nextId(o.name);
   return h(
     "fieldset",
-    { class: "segmented", "data-path": o.path },
+    { class: "segmented", "data-path": o.path, style: `--seg-n:${o.options.length}` },
     h("legend", { class: "field__label" }, o.legend),
     h(
       "div",

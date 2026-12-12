@@ -1,11 +1,20 @@
 /* ==========================================================================
    Landing: hero con plano acotado, pasos, ventajas y preguntas frecuentes.
+   Todos los colores salen de variables semánticas (--c-*) y los tamaños de
+   texto de la escala --fs-* definida en base.css.
    ========================================================================== */
 
 .hero {
   position: relative;
-  padding-block: clamp(36px, 7vw, 88px) clamp(48px, 8vw, 104px);
+  padding-block: clamp(32px, 5vw, 64px) clamp(48px, 7vw, 88px);
   overflow: hidden;
+}
+@media (min-width: 940px) {
+  .hero {
+    min-height: min(calc(100svh - var(--header-h)), 860px);
+    display: grid;
+    align-items: center;
+  }
 }
 .hero::before {
   /* Papel milimetrado muy sutil, guiño al plano técnico. */
@@ -31,9 +40,40 @@
     grid-template-columns: 1.05fr 1fr;
   }
 }
+
+/* Cota: línea de medida con remates que sustituye al chip sobre el titular. */
+.dim-tag {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 32rem;
+  margin-bottom: 1.1rem;
+  color: var(--c-highlight);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.dim-tag::before,
+.dim-tag::after {
+  content: "";
+  flex: 1 1 1.5rem;
+  min-width: 1.5rem;
+  height: 11px;
+  background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+}
+.dim-tag::before {
+  border-inline-start: 1px solid currentColor;
+  flex-grow: 0;
+  flex-basis: 2.5rem;
+}
+.dim-tag::after {
+  border-inline-end: 1px solid currentColor;
+}
+
 .hero__title {
-  font-size: clamp(2.35rem, 5.6vw, 4.1rem);
+  font-size: var(--fs-display);
   font-weight: 480;
+  line-height: 1.05;
   letter-spacing: -0.025em;
 }
 .hero__title em {
@@ -43,9 +83,9 @@
 }
 .hero__lead {
   margin-top: 1.2rem;
-  font-size: clamp(1.03rem, 1.6vw, 1.15rem);
+  font-size: var(--fs-md);
   color: var(--c-ink-muted);
-  max-width: 56ch;
+  max-width: 54ch;
 }
 .hero__actions {
   margin-top: 1.8rem;
@@ -60,7 +100,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
   color: var(--c-ink-muted);
 }
 .hero__trust li {
@@ -77,19 +117,23 @@
   transform: rotate(45deg);
 }
 
+/* Composición: plano acotado arriba; debajo, Nova y el mismo diseño en 3D. */
 .hero__visual {
-  margin: 0;
   position: relative;
   background: var(--c-surface);
   border: 1px solid var(--c-line);
   border-radius: var(--radius-lg);
-  padding: clamp(14px, 3vw, 28px);
+  padding: clamp(14px, 2.6vw, 26px);
   box-shadow: var(--shadow);
+}
+.plan-fig {
+  margin: 0;
 }
 .plan-art {
   color: var(--c-ink);
   width: 100%;
   height: auto;
+  aspect-ratio: 520 / 388;
 }
 .plan-art__tall {
   fill: color-mix(in srgb, var(--c-accent) 22%, transparent);
@@ -109,13 +153,13 @@
 .plan-art__dims text {
   fill: var(--c-highlight);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   text-anchor: middle;
   letter-spacing: 0.02em;
 }
 .plan-art__small {
-  font-size: 12px !important;
+  font-size: 14px !important;
 }
 .has-reveal .hero__visual.is-visible .plan-art__dims path {
   stroke-dasharray: 600;
@@ -130,49 +174,81 @@
   }
 }
 
+.hero__band {
+  margin-top: 14px;
+  display: grid;
+  gap: 14px;
+  align-items: stretch;
+}
+@media (min-width: 560px) {
+  .hero__band {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
 .nova-bubble {
-  position: relative;
-  margin: 14px 0 0;
+  margin: 0;
   display: flex;
   gap: 12px;
   align-items: flex-start;
   background: var(--c-bg);
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
-  padding: 12px 14px;
-  font-size: 0.93rem;
+  padding: 14px;
+  font-size: var(--fs-base);
   line-height: 1.45;
-}
-@media (min-width: 640px) {
-  .nova-bubble {
-    position: absolute;
-    left: -28px;
-    bottom: -26px;
-    margin: 0;
-    max-width: 330px;
-    background: var(--c-surface);
-    box-shadow: var(--shadow);
-  }
 }
 .nova-bubble strong {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--c-accent);
 }
 .nova-avatar {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 600;
+  font-size: var(--fs-base);
   color: var(--c-accent-ink);
-  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--c-accent) 55%, #fff), var(--c-accent) 70%);
+  background: var(--c-accent);
+}
+.shot-card {
+  position: relative;
+  margin: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface-alt);
+  min-height: 150px;
+}
+.shot-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  aspect-ratio: 900 / 675;
+}
+.shot-card figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+@media (max-width: 559px) {
+  .shot-card img {
+    aspect-ratio: 16 / 10;
+  }
 }
 
 /* ---------- Secciones ---------- */
@@ -180,7 +256,7 @@
   padding-block: clamp(56px, 8vw, 104px);
 }
 .section__title {
-  font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+  font-size: var(--fs-xl);
   max-width: 22ch;
 }
 .section__lead {
@@ -189,69 +265,267 @@
   max-width: 60ch;
 }
 
+/* Cómo funciona: miniaturas en el lenguaje del plano acotado. */
 .steps {
   list-style: none;
   margin: 40px 0 0;
   padding: 0;
   display: grid;
-  gap: 16px;
+  gap: 32px;
 }
 @media (min-width: 760px) {
   .steps {
     grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
+    gap: 28px;
   }
 }
 .step {
-  position: relative;
-  padding: 26px 24px 24px;
+  padding: 22px 0 0;
   border-top: 1px solid var(--c-ink);
 }
-.step__num {
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  color: var(--c-highlight);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+.step__art {
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 110;
+  margin-bottom: 18px;
+  color: var(--c-ink);
+  overflow: visible;
 }
 .step h3 {
-  font-size: 1.4rem;
-  margin: 10px 0 8px;
+  font-size: var(--fs-lg);
+  margin: 0 0 8px;
 }
 .step p {
   color: var(--c-ink-muted);
+  max-width: 40ch;
+}
+.art-wall {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+}
+.art-gap {
+  stroke: var(--c-bg);
+  stroke-width: 7;
+}
+.art-glass {
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.art-swing {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 2.5 3;
+  opacity: 0.6;
+}
+.art-dim {
+  fill: none;
+  stroke: var(--c-highlight);
+  stroke-width: 1;
+}
+.art-dim-text {
+  fill: var(--c-highlight);
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.art-pick {
+  fill: var(--c-accent-soft);
+  stroke: var(--c-accent);
+  stroke-width: 1.2;
+}
+.art-picto {
+  color: var(--c-ink-muted);
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linejoin: round;
+}
+.art-picto--on {
+  color: var(--c-accent);
+}
+.art-room {
+  opacity: 0.45;
+  stroke-width: 1.5;
+}
+.art-fill {
+  fill: currentColor;
+  fill-opacity: 0.18;
 }
 
-.features {
+/* Isométricas en trazo (miniatura y composición grande). */
+.iso-floor {
+  fill: color-mix(in srgb, var(--c-surface-alt) 60%, var(--c-surface));
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.iso-wall {
+  fill: var(--c-surface);
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.iso-window {
+  fill: var(--c-accent-soft);
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.iso-f {
+  fill: var(--c-surface);
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.iso-f--side {
+  fill: color-mix(in srgb, var(--c-surface-alt) 80%, var(--c-surface));
+}
+.iso-f--island {
+  fill: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
+}
+.iso-f--island.iso-f--side {
+  fill: color-mix(in srgb, var(--c-accent) 26%, var(--c-surface));
+}
+.iso-f--island.iso-f--top {
+  fill: color-mix(in srgb, var(--c-accent) 8%, var(--c-surface));
+}
+.iso-f--tall {
+  fill: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface));
+}
+.iso-split {
+  stroke: currentColor;
+  stroke-width: 0.7;
+  opacity: 0.45;
+}
+.iso-dim {
+  stroke: var(--c-highlight);
+  stroke-width: 1.2;
+  fill: none;
+}
+.iso-tri {
+  stroke: var(--c-highlight);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+  fill: color-mix(in srgb, var(--c-highlight) 8%, transparent);
+}
+.iso-dot {
+  fill: var(--c-highlight);
+}
+.iso-sink {
+  fill: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface));
+  stroke: currentColor;
+  stroke-width: 0.8;
+}
+.iso-hob {
+  fill: var(--c-ink);
+  stroke: currentColor;
+  stroke-width: 0.8;
+}
+.iso-ring {
+  fill: none;
+  stroke: var(--c-surface);
+  stroke-width: 0.7;
+  opacity: 0.8;
+}
+.step__art.iso .iso-f,
+.step__art.iso .iso-wall,
+.step__art.iso .iso-floor {
+  stroke-width: 1.2;
+}
+
+/* Ventajas: composición a dos columnas, ilustración + cifras de dominio. */
+.proof {
   margin-top: 40px;
   display: grid;
-  gap: 16px;
+  gap: 36px;
+  align-items: center;
 }
-@media (min-width: 760px) {
-  .features {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
+@media (min-width: 900px) {
+  .proof {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(36px, 5vw, 72px);
   }
 }
-.feature {
+.proof__art {
+  margin: 0;
+  padding: clamp(12px, 2vw, 24px);
   background: var(--c-surface);
   border: 1px solid var(--c-line);
-  border-radius: var(--radius);
-  padding: 26px 24px;
-  transition:
-    transform 0.35s var(--ease-out),
-    box-shadow 0.35s var(--ease-out);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
-.feature:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow);
+.iso--big {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 560 / 400;
+  color: var(--c-ink);
 }
-.feature h3 {
-  font-size: 1.3rem;
-  margin-bottom: 10px;
+.figures {
+  margin: 0;
+  display: grid;
+  gap: 30px;
 }
-.feature p {
+.figure {
+  display: grid;
+  gap: 10px;
+}
+.figure dt,
+.figure dd {
+  margin: 0;
+}
+.figure__num {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 16px;
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: 460;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+.figure__num small {
+  margin-left: 0.3em;
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-highlight);
+}
+.figure__num::after {
+  /* Línea de cota con remates, como en el plano. */
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 11px;
+  border-inline: 1px solid var(--c-highlight);
+  background: linear-gradient(var(--c-highlight), var(--c-highlight)) center / 100% 1px no-repeat;
+}
+.figure dd {
   color: var(--c-ink-muted);
+  max-width: 46ch;
+}
+.proof__note {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--c-line);
+  max-width: 52ch;
+  color: var(--c-ink);
+}
+
+/* Escalonado por posición dentro de cada lista (sustituye al retardo global). */
+.has-reveal .steps .step:nth-child(2),
+.has-reveal .figures .figure:nth-child(2) {
+  transition-delay: 90ms !important;
+}
+.has-reveal .steps .step:nth-child(3),
+.has-reveal .figures .figure:nth-child(3) {
+  transition-delay: 180ms !important;
+}
+.has-reveal .proof__art {
+  transition-delay: 0ms !important;
 }
 
 .faq {
@@ -267,7 +541,8 @@
   padding: 20px 40px 20px 0;
   position: relative;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
+  line-height: 1.3;
 }
 .faq summary::-webkit-details-marker {
   display: none;
@@ -317,7 +592,7 @@
   border-radius: var(--radius);
   background: var(--c-surface);
   border: 1px solid var(--c-line);
-  font-size: 0.92rem;
+  font-size: var(--fs-base);
 }
 .card {
   background: var(--c-surface);

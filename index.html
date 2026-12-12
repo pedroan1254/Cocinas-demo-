@@ -38,7 +38,7 @@
           <a href="#ventajas">Ventajas</a>
           <a href="#preguntas">Preguntas</a>
         </nav>
-        <a class="btn btn--primary btn--sm site-header__cta" href="#disenar">Diseñar mi cocina</a>
+        <a class="btn btn--primary btn--sm site-header__cta" href="#disenar">Diseña tu cocina</a>
       </div>
     </header>
 
@@ -48,24 +48,25 @@
         <section class="hero" id="inicio" aria-labelledby="hero-title">
           <div class="container hero__grid">
             <div class="hero__copy">
-              <p class="eyebrow reveal">Diseño de cocinas con inteligencia artificial</p>
-              <h1 id="hero-title" class="hero__title reveal">Tu cocina a medida, <em>diseñada en minutos</em></h1>
-              <p class="hero__lead reveal">
+              <p class="dim-tag">Diseño de cocinas con inteligencia artificial</p>
+              <h1 id="hero-title" class="hero__title">Tu cocina a medida, <em>diseñada en minutos</em></h1>
+              <p class="hero__lead">
                 Introduce las medidas reales de tu cocina y %BRAND_ASSISTANT%, nuestra diseñadora con IA, te propone una distribución que respeta pasillos, tomas y
                 ergonomía. La verás en 3D, podrás abrir cajones y cambiar acabados al momento.
               </p>
-              <div class="hero__actions reveal">
+              <div class="hero__actions">
                 <a class="btn btn--primary btn--lg" href="#disenar">Diseñar con %BRAND_ASSISTANT%</a>
                 <a class="btn btn--ghost btn--lg" href="#como-funciona">Ver cómo funciona</a>
               </div>
-              <ul class="hero__trust reveal" role="list">
+              <ul class="hero__trust" role="list">
                 <li>Medidas reales en cm</li>
                 <li>Vista 3D interactiva</li>
                 <li>Gratis y sin compromiso</li>
               </ul>
             </div>
-            <figure class="hero__visual reveal" aria-label="Plano acotado de una cocina en L con isla">
-              <svg class="plan-art" viewBox="0 0 520 420" role="img" aria-hidden="true" focusable="false">
+            <div class="hero__visual reveal">
+              <figure class="plan-fig" aria-label="Plano acotado de una cocina en L con isla">
+                <svg class="plan-art" viewBox="0 0 520 388" role="img" aria-hidden="true" focusable="false">
                 <defs>
                   <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                     <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1" opacity=".25" />
@@ -101,31 +102,59 @@
                   <text x="150" y="165" class="plan-art__small">110</text>
                 </g>
               </svg>
-              <figcaption class="nova-bubble">
-                <span class="nova-avatar" aria-hidden="true">N</span>
-                <span><strong>%BRAND_ASSISTANT%</strong> «He puesto el fregadero bajo la ventana y dejado 110 cm de pasillo hasta la isla.»</span>
-              </figcaption>
-            </figure>
+              </figure>
+              <div class="hero__band">
+                <p class="nova-bubble">
+                  <span class="nova-avatar" aria-hidden="true">N</span>
+                  <span><strong>%BRAND_ASSISTANT%</strong> «He puesto el fregadero bajo la ventana y dejado 110 cm de pasillo hasta la isla.»</span>
+                </p>
+                <figure class="shot-card">
+                  <img
+                    src="/kitchen-3d.webp"
+                    width="900"
+                    height="675"
+                    alt="Cocina con isla central, frentes blancos y suelo de madera, vista en 3D desde una esquina"
+                    loading="lazy"
+                    decoding="async"
+                    fetchpriority="low"
+                  />
+                  <figcaption>La misma cocina, en 3D</figcaption>
+                </figure>
+              </div>
+            </div>
           </div>
         </section>
 
         <section class="section" id="como-funciona" aria-labelledby="how-title">
           <div class="container">
-            <p class="eyebrow reveal">Cómo funciona</p>
             <h2 id="how-title" class="section__title reveal">De tus medidas a una cocina en 3D, en tres pasos</h2>
             <ol class="steps" role="list">
               <li class="step reveal">
-                <span class="step__num">01</span>
+                <svg class="step__art" viewBox="0 0 160 110" aria-hidden="true" focusable="false">
+                  <path class="art-wall" d="M30 30H126V92H30Z" />
+                  <path class="art-gap" d="M64 30H96M42 92H66" />
+                  <path class="art-glass" d="M64 30H96" />
+                  <path class="art-swing" d="M42 92A24 24 0 0 1 66 68" />
+                  <path class="art-dim" d="M30 18H126M30 13V23M126 13V23M146 30V92M141 30H151M141 92H151" />
+                  <text class="art-dim-text" x="78" y="12" text-anchor="middle">360 cm</text>
+                  <text class="art-dim-text" x="156" y="61" text-anchor="middle" transform="rotate(90 156 61)">260</text>
+                </svg>
                 <h3>Mide tu cocina</h3>
                 <p>Largo, ancho y alto, la posición de puertas y ventanas y dónde están las tomas de agua y de humos. Te guiamos campo a campo.</p>
               </li>
               <li class="step reveal">
-                <span class="step__num">02</span>
+                <svg class="step__art" viewBox="0 0 160 110" aria-hidden="true" focusable="false">
+                  <rect class="art-pick" x="52" y="8" width="56" height="56" rx="8" />
+                  <svg x="6" y="14" width="44" height="44" viewBox="0 0 64 64" class="art-picto"><rect x="6" y="6" width="52" height="52" rx="2" class="art-room" /><path d="M6 6h52v52H46V18H6z" class="art-fill" /></svg>
+                  <svg x="58" y="14" width="44" height="44" viewBox="0 0 64 64" class="art-picto art-picto--on"><rect x="6" y="6" width="52" height="52" rx="2" class="art-room" /><rect x="6" y="6" width="52" height="12" class="art-fill" /><rect x="18" y="32" width="28" height="12" rx="1" class="art-fill" /></svg>
+                  <svg x="110" y="14" width="44" height="44" viewBox="0 0 64 64" class="art-picto"><rect x="6" y="6" width="52" height="52" rx="2" class="art-room" /><path d="M6 6h52v52H46V18H18v40H6z" class="art-fill" /></svg>
+                  <path class="art-dim" d="M58 90H102M58 85V95M102 85V95" />
+                </svg>
                 <h3>Cuéntanos qué necesitas</h3>
                 <p>Distribución, electrodomésticos y estilo: frentes, encimera, suelo y azulejo. Todo con valores recomendados por defecto.</p>
               </li>
               <li class="step reveal">
-                <span class="step__num">03</span>
+                <svg class="step__art iso" viewBox="0 0 160 110" aria-hidden="true" focusable="false"><polygon class="iso-floor" points="72.4 42.6 133.2 77.7 87.6 104 26.8 68.9"/><polygon class="iso-wall" points="72.4 42.6 133.2 77.7 133.2 41.1 72.4 6"/><polygon class="iso-wall" points="72.4 42.6 26.8 68.9 26.8 32.3 72.4 6"/><polygon class="iso-window" points="92.7 37.4 115.5 50.6 115.5 38.2 92.7 25"/><polygon class="iso-f iso-f--base" points="44.5 58.7 52.1 63 52.1 49.9 44.5 45.5"/><polygon class="iso-f iso-f--base iso-f--side" points="80 47 52.1 63 52.1 49.9 80 33.8"/><polygon class="iso-f iso-f--top" points="72.4 29.4 80 33.8 52.1 49.9 44.5 45.5"/><polygon class="iso-f iso-f--base" points="72.4 51.3 125.6 82.1 125.6 68.9 72.4 38.2"/><polygon class="iso-f iso-f--base iso-f--side" points="133.2 77.7 125.6 82.1 125.6 68.9 133.2 64.5"/><polygon class="iso-f iso-f--top" points="80 33.8 133.2 64.5 125.6 68.9 72.4 38.2"/><path class="iso-split" d="M88.9 60.9L88.9 47.7"/><path class="iso-split" d="M104.1 69.6L104.1 56.5"/><path class="iso-split" d="M119.3 78.4L119.3 65.2"/><polygon class="iso-f iso-f--tall" points="35.7 63.8 44.5 68.9 44.5 38.2 35.7 33.1"/><polygon class="iso-f iso-f--tall iso-f--side" points="53.4 63.8 44.5 68.9 44.5 38.2 53.4 33.1"/><polygon class="iso-f iso-f--top" points="44.5 27.9 53.4 33.1 44.5 38.2 35.7 33.1"/><polygon class="iso-f iso-f--base" points="75.6 28.3 89.5 36.4 89.5 26.1 75.6 18.1"/><polygon class="iso-f iso-f--base iso-f--side" points="93.9 33.8 89.5 36.4 89.5 26.1 93.9 23.6"/><polygon class="iso-f iso-f--top" points="80 15.5 93.9 23.6 89.5 26.1 75.6 18.1"/><polygon class="iso-f iso-f--base" points="113.6 50.2 126.2 57.6 126.2 47.3 113.6 40"/><polygon class="iso-f iso-f--base iso-f--side" points="130.7 55 126.2 57.6 126.2 47.3 130.7 44.8"/><polygon class="iso-f iso-f--top" points="118 37.4 130.7 44.8 126.2 47.3 113.6 40"/><polygon class="iso-f iso-f--island" points="77.5 77.7 100.3 90.8 100.3 77.7 77.5 64.5"/><polygon class="iso-f iso-f--island iso-f--side" points="109.1 85.7 100.3 90.8 100.3 77.7 109.1 72.6"/><polygon class="iso-f iso-f--top" points="86.3 59.4 109.1 72.6 100.3 77.7 77.5 64.5"/><path class="iso-split" d="M88.9 84.3L88.9 71.1"/><path class="iso-dim" d="M114.2 75.4L102.8 82M112.4 74.4L116 76.5M101 81L104.6 83.1"/></svg>
                 <h3>Explórala en 3D</h3>
                 <p>%BRAND_ASSISTANT% propone una distribución válida que puedes girar, abrir, medir y personalizar al momento.</p>
               </li>
@@ -137,7 +166,6 @@
           <div class="container">
             <div class="designer-head">
               <div>
-                <p class="eyebrow">Diseñador</p>
                 <h2 id="designer-title" class="section__title">Diseña tu cocina con %BRAND_ASSISTANT%</h2>
                 <p class="section__lead">%BRAND_ASSISTANT_TITLE%. Rellena los cuatro pasos; los valores por defecto ya son razonables.</p>
               </div>
@@ -146,34 +174,40 @@
             <div class="wizard card" data-wizard>
               <noscript><p class="notice">Para usar el diseñador necesitas activar JavaScript.</p></noscript>
             </div>
-            <p class="ai-notice"><span aria-hidden="true">✦</span> %BRAND_AI_NOTICE%</p>
+            <p class="ai-notice"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg> <span>%BRAND_AI_NOTICE%</span></p>
           </div>
         </section>
 
         <section class="section" id="ventajas" aria-labelledby="why-title">
           <div class="container">
-            <p class="eyebrow reveal">Ventajas</p>
             <h2 id="why-title" class="section__title reveal">Un diseño que se puede fabricar, no solo un dibujo bonito</h2>
-            <div class="features">
-              <article class="feature reveal">
-                <h3>Reglas de ergonomía reales</h3>
-                <p>Pasillos de 90 cm o más, triángulo de trabajo entre 120 y 270 cm y la placa lejos de esquinas y ventanas. Cada propuesta se comprueba automáticamente.</p>
-              </article>
-              <article class="feature reveal">
-                <h3>Módulos estándar de fabricación</h3>
-                <p>Anchos de 30 a 120 cm y rellenos de 5 a 10 cm como máximo: la suma de cada tramo coincide con la pared al centímetro.</p>
-              </article>
-              <article class="feature reveal">
-                <h3>Acabados al momento</h3>
-                <p>Cambia frentes, encimera, suelo o azulejo y míralo en el 3D al instante, con luz de día o de noche.</p>
-              </article>
+            <div class="proof">
+              <figure class="proof__art reveal">
+                <svg class="iso iso--big" viewBox="0 0 560 400" aria-hidden="true" focusable="false"><polygon class="iso-floor" points="251.8 153.8 477.6 284.2 308.2 382 82.4 251.6"/><polygon class="iso-wall" points="251.8 153.8 477.6 284.2 477.6 148.4 251.8 18"/><polygon class="iso-wall" points="251.8 153.8 82.4 251.6 82.4 115.8 251.8 18"/><polygon class="iso-window" points="327 134.8 411.7 183.7 411.7 137.5 327 88.6"/><polygon class="iso-f iso-f--base" points="148.3 213.6 176.5 229.9 176.5 181 148.3 164.7"/><polygon class="iso-f iso-f--base iso-f--side" points="280 170.1 176.5 229.9 176.5 181 280 121.2"/><polygon class="iso-f iso-f--top" points="251.8 104.9 280 121.2 176.5 181 148.3 164.7"/><polygon class="iso-f iso-f--base" points="251.8 186.4 449.4 300.5 449.4 251.6 251.8 137.5"/><polygon class="iso-f iso-f--base iso-f--side" points="477.6 284.2 449.4 300.5 449.4 251.6 477.6 235.3"/><polygon class="iso-f iso-f--top" points="280 121.2 477.6 235.3 449.4 251.6 251.8 137.5"/><path class="iso-split" d="M284.7 205.4L284.7 156.5"/><path class="iso-split" d="M312.9 221.7L312.9 172.8"/><path class="iso-split" d="M341.2 238L341.2 189.1"/><path class="iso-split" d="M369.4 254.3L369.4 205.4"/><path class="iso-split" d="M397.6 270.6L397.6 221.7"/><path class="iso-split" d="M425.9 286.9L425.9 238"/><polygon class="iso-f iso-f--tall" points="115.3 232.6 148.3 251.6 148.3 137.5 115.3 118.5"/><polygon class="iso-f iso-f--tall iso-f--side" points="181.2 232.6 148.3 251.6 148.3 137.5 181.2 118.5"/><polygon class="iso-f iso-f--top" points="148.3 99.5 181.2 118.5 148.3 137.5 115.3 118.5"/><polygon class="iso-f iso-f--base" points="263.5 100.9 315.3 130.7 315.3 92.7 263.5 62.8"/><polygon class="iso-f iso-f--base iso-f--side" points="331.8 121.2 315.3 130.7 315.3 92.7 331.8 83.2"/><polygon class="iso-f iso-f--top" points="280 53.3 331.8 83.2 315.3 92.7 263.5 62.8"/><polygon class="iso-f iso-f--base" points="404.7 182.3 451.7 209.5 451.7 171.5 404.7 144.3"/><polygon class="iso-f iso-f--base iso-f--side" points="468.2 200 451.7 209.5 451.7 171.5 468.2 162"/><polygon class="iso-f iso-f--top" points="421.1 134.8 468.2 162 451.7 171.5 404.7 144.3"/><path class="iso-split" d="M428.2 195.9L428.2 157.9"/><polygon class="iso-f iso-f--island" points="270.6 284.2 355.3 333.1 355.3 284.2 270.6 235.3"/><polygon class="iso-f iso-f--island iso-f--side" points="388.2 314.1 355.3 333.1 355.3 284.2 388.2 265.2"/><polygon class="iso-f iso-f--top" points="303.5 216.3 388.2 265.2 355.3 284.2 270.6 235.3"/><path class="iso-split" d="M298.8 300.5L298.8 251.6"/><path class="iso-split" d="M327 316.8L327 267.9"/><polygon class="iso-sink" points="323.8 153 356.7 172 339.8 181.7 306.8 162.7"/><polygon class="iso-hob" points="383.5 186.4 411.7 202.7 392.9 213.5 364.7 197.2"/><polygon class="iso-ring" points="387.5 195.1 385.9 195.7 384 195.7 382.3 195.1 381.4 194.2 381.4 193.1 382.3 192.1 384 191.6 385.9 191.6 387.5 192.1 388.5 193.1 388.5 194.2"/><polygon class="iso-ring" points="401.6 203.3 400 203.8 398.1 203.8 396.4 203.3 395.5 202.3 395.5 201.2 396.4 200.3 398.1 199.8 400 199.8 401.6 200.3 402.6 201.2 402.6 202.3"/><polygon class="iso-ring" points="380 199.5 378.3 200 376.4 200 374.8 199.5 373.9 198.5 373.9 197.4 374.8 196.5 376.4 195.9 378.3 195.9 380 196.5 380.9 197.4 380.9 198.5"/><polygon class="iso-ring" points="394.1 207.6 392.5 208.2 390.6 208.2 388.9 207.6 388 206.7 388 205.6 388.9 204.6 390.6 204.1 392.5 204.1 394.1 204.6 395 205.6 395 206.7"/><path class="iso-dim" d="M407 276L364.7 300.4M401.4 272.7L412.7 279.2M359 297.1L370.3 303.7"/><path class="iso-tri" d="M176.5 248.8L301.2 233.8L357.6 266.4Z"/><circle class="iso-dot" cx="176.5" cy="248.8" r="3.2"/><circle class="iso-dot" cx="301.2" cy="233.8" r="3.2"/><circle class="iso-dot" cx="357.6" cy="266.4" r="3.2"/><path class="iso-dim" d="M243.3 191.2L271.5 207.5M247.1 189L239.5 193.4M275.3 205.3L267.8 209.7"/></svg>
+              </figure>
+              <div class="proof__body">
+                <dl class="figures">
+                  <div class="figure reveal">
+                    <dt><span class="figure__num">90<small>cm</small></span></dt>
+                    <dd>Pasillo mínimo entre muebles, y la placa lejos de esquinas y ventanas. Cada propuesta se comprueba automáticamente.</dd>
+                  </div>
+                  <div class="figure reveal">
+                    <dt><span class="figure__num">120–270<small>cm</small></span></dt>
+                    <dd>Largo de cada lado del triángulo de trabajo entre fregadero, placa y nevera.</dd>
+                  </div>
+                  <div class="figure reveal">
+                    <dt><span class="figure__num">30–120<small>cm</small></span></dt>
+                    <dd>Anchos de módulo estándar y rellenos de 5 a 10 cm como máximo: la suma de cada tramo coincide con la pared al centímetro.</dd>
+                  </div>
+                </dl>
+                <p class="proof__note reveal">Y cuando ya encaja, cambia frentes, encimera, suelo o azulejo y míralo en el 3D al instante, con luz de día o de noche.</p>
+              </div>
             </div>
           </div>
         </section>
 
         <section class="section" id="preguntas" aria-labelledby="faq-title">
           <div class="container container--narrow">
-            <p class="eyebrow reveal">Preguntas frecuentes</p>
             <h2 id="faq-title" class="section__title reveal">Lo que suelen preguntarnos</h2>
             <div class="faq">
               <details class="reveal">

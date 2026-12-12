@@ -1,5 +1,5 @@
 import { brand } from "../../config/brand";
-import { BUDGETS, COUNTERTOPS, DOOR_STYLES, FLOORS, FRONT_FINISHES, HANDLES, TILES } from "../../config/catalog";
+import { BUDGETS, COUNTERTOPS, DOOR_STYLES, FLOORS, FRONT_FINISHES, HANDLES, TILES, type FinishOption } from "../../config/catalog";
 import { DEFAULT_STANDARDS, ERGONOMICS, STANDARD_LIMITS, STANDARD_MODULE_WIDTHS } from "../../config/standards";
 import { LAYOUT_TYPES, type LayoutType, type Opening, type WallId } from "../../schema/design";
 import { DesignRequestSchema, type DesignRequest } from "../../schema/request";
@@ -73,6 +73,21 @@ export function validateRequest(req: DesignRequest): Map<string, string> {
   return errors;
 }
 
+/** Esquema de ayuda para medir: la estancia vista desde arriba, pared A al fondo. Solo trazos y colores de tema. */
+const MEASURE_AID = `<svg viewBox="0 0 220 128" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="50" y="24" width="120" height="80" class="ma-floor" stroke="none"/>
+  <path d="M50 24H170V104H50Z" stroke-width="4"/>
+  <path d="M96 24H138" class="ma-gap" stroke-width="8"/>
+  <path d="M96 24H138" stroke-width="1.5"/>
+  <path d="M50 38H96M50 33V43M96 33V43" class="ma-dim"/>
+  <circle cx="50" cy="24" r="3.5" class="ma-dot" stroke="none"/>
+  <text x="110" y="14" text-anchor="middle" class="ma-text ma-text--ink" stroke="none">A</text>
+  <text x="26" y="18" text-anchor="middle" class="ma-text ma-text--dim" stroke="none">0</text>
+  <circle cx="110" cy="92" r="4" class="ma-eye"/>
+  <path d="M110 84V54M105 60l5-6 5 6" class="ma-look"/>
+  <text x="110" y="121" text-anchor="middle" class="ma-text ma-text--ink" stroke="none">tú</text>
+</svg>`;
+
 export interface WizardOptions {
   initial: DesignRequest;
   onChange: (req: DesignRequest) => void;
@@ -89,6 +104,9 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
   let openingSeq = req.room.openings.reduce((m, o) => Math.max(m, Number(o.id.replace(/\D/g, "")) || 0), 0);
 
   const preview = createPlanPreview();
+  let planSummary: HTMLElement | null = null;
+  let styleSummary: HTMLElement | null = null;
+  let extrasHint: HTMLElement | null = null;
   const stepButtons: HTMLButtonElement[] = [];
   const panels: HTMLElement[] = [];
 
@@ -238,7 +256,16 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
       "fieldset",
       { class: "group" },
       h("legend", { class: "group__title" }, "Puertas y ventanas"),
-      h("p", { class: "group__hint" }, "Mide cada hueco desde la esquina izquierda de su pared, mirándola desde dentro de la cocina."),
+      h(
+        "div",
+        { class: "measure-aid" },
+        svgIcon(MEASURE_AID, "measure-aid__svg"),
+        h(
+          "p",
+          { class: "group__hint" },
+          "Mide cada hueco desde la esquina izquierda de su pared, mirándola desde dentro de la cocina.",
+        ),
+      ),
       openingsList,
       h("div", { class: "group__actions" }, addWindowBtn, addDoorBtn),
     );
@@ -319,11 +346,15 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
 
     renderOpenings();
     renderDrain();
+    planSummary = h("span", { class: "plan-fold__sum" });
+    const planFold = h("details", { class: "plan-fold" }, h("summary", {}, h("span", { class: "plan-fold__title" }, "Tu plano"), planSummary), preview.element);
+    // Abierto en tablet y escritorio; en móvil, plegado con un resumen compacto.
+    planFold.open = window.matchMedia("(min-width: 768px)").matches;
     return h(
       "div",
       { class: "step-grid" },
+      h("aside", { class: "step-grid__aside", "aria-label": "Plano de tu cocina" }, planFold),
       h("div", { class: "step-grid__main" }, roomFields, openingsGroup, utilitiesGroup, standardsGroup),
-      h("aside", { class: "step-grid__aside", "aria-label": "Plano de tu cocina" }, h("p", { class: "aside-title" }, "Tu plano"), preview.element),
     );
   }
 
@@ -387,6 +418,31 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
     setRadioValue(handleGroup, req.materials.handle);
     handleGroup.disabled = gola;
     handleNote.hidden = !gola;
+    updateStyleSummary();
+  }
+
+  const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? "";
+  const miniSwatch = (o: FinishOption | undefined) => {
+    const chip = h("span", { class: `swatch__chip swatch__chip--${o?.texture ?? "plain"} swatch__chip--mini`, "aria-hidden": "true" });
+    chip.style.setProperty("--sw1", o?.color ?? "transparent");
+    chip.style.setProperty("--sw2", o?.color2 ?? o?.color ?? "transparent");
+    return chip;
+  };
+  /** Resumen vivo de lo elegido, junto al título del paso 4. */
+  function updateStyleSummary() {
+    const m = req.materials;
+    if (styleSummary) {
+      const front = FRONT_FINISHES.find((f) => f.id === m.front);
+      const top = COUNTERTOPS.find((f) => f.id === m.countertop);
+      styleSummary.replaceChildren(
+        h("span", { class: "style-summary__item" }, miniSwatch(front), h("span", {}, front?.label ?? "")),
+        h("span", { class: "style-summary__item" }, miniSwatch(top), h("span", {}, top?.label ?? "")),
+      );
+    }
+    if (extrasHint) {
+      const handle = m.doorStyle === "gola" ? "sin tirador" : labelOf(HANDLES, m.handle).toLowerCase();
+      extrasHint.textContent = `Puerta ${labelOf(DOOR_STYLES, m.doorStyle).toLowerCase()} · ${handle} · suelo ${labelOf(FLOORS, m.floor).toLowerCase()} · azulejo ${labelOf(TILES, m.tile).toLowerCase()}`;
+    }
   }
 
   function panel4() {
@@ -426,43 +482,59 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
       set((r) => (r.brief.comments = comments.value), "brief.comments");
     });
 
+    styleSummary = h("p", { class: "style-summary", role: "group", "aria-label": "Acabados elegidos" });
+    extrasHint = h("span", { class: "group__summary-hint" });
     const el = h(
       "div",
-      { class: "style-grid" },
-      swatchGroup({ legend: "Color de los frentes", name: "front", path: "materials.front", value: m.front, options: FRONT_FINISHES, onChange: (v) => set((r) => (r.materials.front = v)) }),
-      segmented({
-        legend: "Tipo de puerta",
-        name: "door",
-        path: "materials.doorStyle",
-        value: m.doorStyle,
-        options: DOOR_STYLES.map((d) => ({ value: d.id, label: d.label, hint: d.description })),
-        onChange: (v) =>
-          set((r) => {
-            r.materials.doorStyle = v;
-            if (v !== "gola" && r.materials.handle === "sin-tirador") r.materials.handle = "barra-negra";
-            queueMicrotask(syncHandle);
-          }),
-      }),
-      h("div", { class: "field" }, handleGroup, handleNote),
-      swatchGroup({ legend: "Encimera", name: "counter", path: "materials.countertop", value: m.countertop, options: COUNTERTOPS, onChange: (v) => set((r) => (r.materials.countertop = v)) }),
-      swatchGroup({ legend: "Suelo", name: "floor", path: "materials.floor", value: m.floor, options: FLOORS, onChange: (v) => set((r) => (r.materials.floor = v)) }),
-      swatchGroup({ legend: "Frente de azulejo", name: "tile", path: "materials.tile", value: m.tile, options: TILES, onChange: (v) => set((r) => (r.materials.tile = v)) }),
-      selectField({
-        label: "Presupuesto orientativo",
-        path: "brief.budget",
-        value: req.brief.budget,
-        options: BUDGETS.map((b) => ({ value: b.id, label: b.label })),
-        onChange: (v) => set((r) => (r.brief.budget = v)),
-      }),
+      { class: "style-stack" },
       h(
         "div",
-        { class: "field field--wide" },
-        h("label", { class: "field__label", for: counterId }, `Algo más que deba saber ${brand.assistant.name}`, h("span", { class: "field__optional" }, " (opcional)")),
-        comments,
-        count,
-        h("p", { class: "field__error", id: `${counterId}-error`, "aria-live": "polite" }),
+        { class: "style-grid" },
+        swatchGroup({ legend: "Color de los frentes", name: "front", path: "materials.front", value: m.front, options: FRONT_FINISHES, onChange: (v) => set((r) => (r.materials.front = v)) }),
+        swatchGroup({ legend: "Encimera", name: "counter", path: "materials.countertop", value: m.countertop, options: COUNTERTOPS, onChange: (v) => set((r) => (r.materials.countertop = v)) }),
+        selectField({
+          label: "Presupuesto orientativo",
+          path: "brief.budget",
+          value: req.brief.budget,
+          options: BUDGETS.map((b) => ({ value: b.id, label: b.label })),
+          onChange: (v) => set((r) => (r.brief.budget = v)),
+        }),
+      ),
+      h(
+        "details",
+        { class: "group group--details" },
+        h("summary", { class: "group__title" }, "Más acabados (opcional)", extrasHint),
+        h(
+          "div",
+          { class: "style-grid" },
+          segmented({
+            legend: "Tipo de puerta",
+            name: "door",
+            path: "materials.doorStyle",
+            value: m.doorStyle,
+            options: DOOR_STYLES.map((d) => ({ value: d.id, label: d.label, hint: d.description })),
+            onChange: (v) =>
+              set((r) => {
+                r.materials.doorStyle = v;
+                if (v !== "gola" && r.materials.handle === "sin-tirador") r.materials.handle = "barra-negra";
+                queueMicrotask(syncHandle);
+              }),
+          }),
+          h("div", { class: "field" }, handleGroup, handleNote),
+          swatchGroup({ legend: "Suelo", name: "floor", path: "materials.floor", value: m.floor, options: FLOORS, onChange: (v) => set((r) => (r.materials.floor = v)) }),
+          swatchGroup({ legend: "Frente de azulejo", name: "tile", path: "materials.tile", value: m.tile, options: TILES, onChange: (v) => set((r) => (r.materials.tile = v)) }),
+          h(
+            "div",
+            { class: "field field--wide" },
+            h("label", { class: "field__label", for: counterId }, `Algo más que deba saber ${brand.assistant.name}`, h("span", { class: "field__optional" }, " (opcional)")),
+            comments,
+            count,
+            h("p", { class: "field__error", id: `${counterId}-error`, "aria-live": "polite" }),
+          ),
+        ),
       ),
     );
+    updateStyleSummary();
     queueMicrotask(syncHandle);
     return el;
   }
@@ -490,6 +562,7 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
     layoutHints.clear();
     STEPS.forEach((s, i) => {
       const headingId = nextId("step");
+      const body = builders[i]!();
       panels.push(
         h(
           "section",
@@ -497,11 +570,16 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
           h(
             "header",
             { class: "wizard__panel-head" },
-            h("p", { class: "eyebrow" }, `Paso ${i + 1} de ${STEPS.length}`),
-            h("h3", { id: headingId, class: "wizard__panel-title", tabindex: -1 }, s.title),
+            h(
+              "div",
+              { class: "wizard__titlebar" },
+              h("h3", { id: headingId, class: "wizard__panel-title", tabindex: -1 }, s.title),
+              h("span", { class: "wizard__count", "aria-hidden": "true" }, `${i + 1}/${STEPS.length}`),
+              i === 3 ? styleSummary : null,
+            ),
             h("p", { class: "wizard__panel-lead" }, s.lead),
           ),
-          builders[i]!(),
+          body,
         ),
       );
     });
@@ -526,6 +604,13 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
     preview.update(req);
     updateLayoutHints();
     updateStepper();
+    updateStyleSummary();
+    if (planSummary) {
+      const wins = req.room.openings.filter((o) => o.kind === "window").length;
+      const doors = req.room.openings.length - wins;
+      const dims = Number.isFinite(req.room.length) && Number.isFinite(req.room.width) ? `${Math.round(req.room.length)} × ${Math.round(req.room.width)} cm` : "Sin medidas";
+      planSummary.textContent = `${dims} · ${wins} ${wins === 1 ? "ventana" : "ventanas"} · ${doors} ${doors === 1 ? "puerta" : "puertas"}`;
+    }
     const L = req.room.length;
     const W = req.room.width;
     summary.textContent =
@@ -555,13 +640,17 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
 
   function go(i: number, focus = true) {
     if (i < 0 || i >= STEPS.length) return;
+    // Antes de cambiar de panel, coloca el inicio del asistente en pantalla (salto instantáneo, sin animación):
+    // así el cambio de altura entre pasos ocurre fuera de la vista y no mueve contenido visible.
+    if (focus) {
+      const headerH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 64;
+      const top = root.getBoundingClientRect().top;
+      if (top < headerH) window.scrollTo({ top: window.scrollY + top - headerH - 8, behavior: "instant" });
+    }
     step = i;
     panels.forEach((p, k) => (p.hidden = k !== i));
     updateStepper();
-    if (focus) {
-      panels[i]!.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
-      root.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    }
+    if (focus) panels[i]!.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
   }
 
   function focusFirstError(i: number) {
