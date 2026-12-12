@@ -4,3 +4,4 @@ dist-server
 logs
 .env
 *.log
+.claude/settings.local.json
