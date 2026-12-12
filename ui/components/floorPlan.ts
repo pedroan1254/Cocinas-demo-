@@ -36,6 +36,12 @@ export interface FloorPlanOptions {
   showDimensions?: boolean;
   /** <title> accesible del SVG. */
   title?: string;
+  /**
+   * Ancho (px) en el que se va a mostrar. Si con él los textos saldrían ilegibles
+   * (< 8,5 px), se simplifican las cotas (solo la cadena de módulos) y se sube el
+   * tamaño de letra en unidades de viewBox.
+   */
+  fitWidth?: number;
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -293,7 +299,19 @@ export function floorPlanSvg(design: KitchenDesign, opts: FloorPlanOptions = {})
   const L = room.length;
   const W = room.width;
   const span = Math.max(L, W);
-  const fs = Math.max(span / 45, 7);
+  let fs = Math.max(span / 45, 7);
+  let reduced = false;
+  const fitW = opts.fitWidth;
+  if (fitW && !compact && showDims) {
+    const fullW = L + 2 * Math.max(10, fs * 1.2) + 15.3 * fs;
+    if ((fitW * fs) / fullW < 8.5) {
+      reduced = true;
+      for (let i = 0; i < 8; i++) {
+        const redW = L + 2 * Math.max(10, fs * 1.2) + 9.6 * fs;
+        fs = Math.min(span / 6, Math.max(span / 45, 7, (9 * redW) / fitW));
+      }
+    }
+  }
   const t = Math.max(10, fs * 1.2);
   const c: Ctx = { fs, wallT: t, compact, dims: showDims, out: [], hatchId: `${id}-hatch` };
   const fridge = design.brief.appliances.fridge;
@@ -301,8 +319,8 @@ export function floorPlanSvg(design: KitchenDesign, opts: FloorPlanOptions = {})
 
   // Niveles de cota fuera de las paredes (distancia desde la cara interior de la pared).
   const lvl1 = t + fs * 3.4;
-  const lvl2 = lvl1 + fs * 1.9;
-  const lvl3 = lvl2 + fs * 1.9;
+  const lvl2 = reduced ? lvl1 : lvl1 + fs * 1.9;
+  const lvl3 = reduced ? lvl1 : lvl2 + fs * 1.9;
   const mTL = compact ? t + fs * 0.8 : showDims ? lvl3 + fs * 1.4 : t + fs * 3;
   const mBR = compact ? t + fs * 0.8 : showDims ? lvl2 + fs * 1.4 : t + fs * 3;
   const footer = compact ? 0 : fs * 4.2;
@@ -491,8 +509,10 @@ export function floorPlanSvg(design: KitchenDesign, opts: FloorPlanOptions = {})
   // Cotas.
   if (showDims) {
     // Generales: largo arriba y ancho a la izquierda.
-    dimChain(c, "h", [{ x: 0, z: -lvl3 }, { x: L, z: -lvl3 }], [n(L)], [{ x: 0, z: -t }, { x: L, z: -t }], "fp-dim fp-dim--room");
-    dimChain(c, "v", [{ x: -lvl3, z: 0 }, { x: -lvl3, z: W }], [n(W)], [{ x: -t, z: 0 }, { x: -t, z: W }], "fp-dim fp-dim--room");
+    if (!reduced) {
+      dimChain(c, "h", [{ x: 0, z: -lvl3 }, { x: L, z: -lvl3 }], [n(L)], [{ x: 0, z: -t }, { x: L, z: -t }], "fp-dim fp-dim--room");
+      dimChain(c, "v", [{ x: -lvl3, z: 0 }, { x: -lvl3, z: W }], [n(W)], [{ x: -t, z: 0 }, { x: -t, z: W }], "fp-dim fp-dim--room");
+    }
 
     // Cadena por tramo, fuera de la pared.
     for (const run of design.runs) {
@@ -511,7 +531,7 @@ export function floorPlanSvg(design: KitchenDesign, opts: FloorPlanOptions = {})
         offs.map((u) => toWorld(frame, u, -t)),
       );
       const total = pms.reduce((acc, p) => acc + p.module.width, 0);
-      if (Math.abs(total - wallLength(room, run.wall)) < 0.5 && run.start < 0.5) continue; // coincide con la cota general
+      if (reduced || (Math.abs(total - wallLength(room, run.wall)) < 0.5 && run.start < 0.5)) continue; // coincide con la cota general
       dimChain(
         c,
         axis,
@@ -612,7 +632,7 @@ export function floorPlanSvg(design: KitchenDesign, opts: FloorPlanOptions = {})
   const dId = `${id}-desc`;
   const cls = `fp${compact ? " fp--compact" : ""}`;
   return (
-    `<svg xmlns="${SVG_NS}" class="${cls}" viewBox="${n(vbX)} ${n(vbY)} ${n(vbW)} ${n(vbH)}" role="img" aria-labelledby="${tId} ${dId}" preserveAspectRatio="xMidYMid meet">` +
+    `<svg xmlns="${SVG_NS}" class="${cls}"${reduced ? ' data-reduced="true"' : ""} viewBox="${n(vbX)} ${n(vbY)} ${n(vbW)} ${n(vbH)}" role="img" aria-labelledby="${tId} ${dId}" preserveAspectRatio="xMidYMid meet">` +
     `<title id="${tId}">${esc(titleText)}</title><desc id="${dId}">${esc(descText)}</desc>` +
     o.join("") +
     `</svg>`

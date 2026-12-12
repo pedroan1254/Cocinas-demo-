@@ -32,6 +32,10 @@ export const ICONS = {
   printer: s('<path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>'),
   plan: s('<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 10h8M11.5 10V3.5M11.5 14v6.5M16 14h4.5"/>'),
   chat: s('<path d="M4 5h16v11H9l-5 4z"/>'),
+  zoomIn: s('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M11 8v6M8 11h6"/>'),
+  zoomOut: s('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M8 11h6"/>'),
+  chevron: s('<path d="M6 9l6 6 6-6"/>'),
+  pointer: s('<path d="M6 3l12 8-5.2 1.3L16 19l-2.6 1.2-3.1-6.5L6 17z"/>'),
   more: s('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
 } as const;
 
