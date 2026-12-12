@@ -1,19 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AddressInfo } from "node:net";
-import type { Server } from "node:http";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createApp } from "../api/app";
-import { loadConfig } from "../api/env";
 import { planKitchen } from "../api/ai/demoPlanner";
 import { emptyUsage, type LayoutModel } from "../api/ai/model";
-import { QuotaStore } from "../api/http/quota";
 import { sanitizeText, containsForbidden } from "../api/sanitize";
 import { linealRequest, lRequest } from "./fixtures/requests";
+import { startServer, type TestServer } from "./server";
 
 const PROVIDER = /claude|anthropic|sonnet|opus|haiku|request[-_]?id|req_/i;
-const logDir = mkdtempSync(join(tmpdir(), "cocinas-test-"));
 
 type Mode = "fix-then-ok" | "throw" | "leak";
 let mode: Mode = "fix-then-ok";
@@ -47,32 +39,17 @@ const fakeModel: LayoutModel = {
   },
 };
 
-let server: Server;
-let base = "";
-const quota = new QuotaStore();
+let srv: TestServer;
 
 beforeAll(async () => {
-  const config = loadConfig({
-    NODE_ENV: "test",
-    AI_DEMO_MODE: "false",
-    AI_API_KEY: "test-key",
-    LIMIT_DESIGNS_PER_DAY_SESSION: "3",
-    LIMIT_BURST_PER_MINUTE_IP: "50",
-    USAGE_LOG_FILE: join(logDir, "usage.jsonl"),
-  });
-  const app = createApp({ config, model: fakeModel, quota });
-  await new Promise<void>((resolve) => {
-    server = app.listen(0, "127.0.0.1", () => resolve());
-  });
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  srv = await startServer(fakeModel, { LIMIT_DESIGNS_PER_DAY_SESSION: "3", LIMIT_BURST_PER_MINUTE_IP: "50" });
 });
 
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+afterAll(() => srv.close());
 
 async function design(body: unknown, headers: Record<string, string> = {}) {
-  const res = await fetch(`${base}/api/design`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
-  const text = await res.text();
-  return { res, text, events: res.headers.get("content-type")?.includes("ndjson") ? text.trim().split("\n").map((l) => JSON.parse(l)) : [] };
+  const { res, text, events } = await srv.post("/api/design", body, undefined, headers);
+  return { res, text, events };
 }
 
 function assertNoLeaks(res: Response, text: string) {
@@ -88,7 +65,7 @@ describe("API /api/design", () => {
   it("devuelve progreso y diseño; corrige el primer intento inválido", async () => {
     mode = "fix-then-ok";
     rejections.length = 0;
-    const { res, text, events } = await design(linealRequest, { Cookie: "" });
+    const { res, text, events } = await design(linealRequest);
     expect(res.status).toBe(200);
     const steps = events.filter((e) => e.type === "progress").map((e) => e.step);
     expect(steps).toContain("analyzing");
@@ -132,28 +109,24 @@ describe("API /api/design", () => {
     expect(res.status).toBe(403);
   });
 
-  it("aplica el límite diario por sesión (los fallos no cuentan)", async () => {
+  it("aplica el límite diario por tienda (los fallos no cuentan)", async () => {
     mode = "fix-then-ok";
-    const local = new QuotaStore();
-    const config = loadConfig({ NODE_ENV: "test", AI_API_KEY: "x", LIMIT_DESIGNS_PER_DAY_SESSION: "1", USAGE_LOG_FILE: join(logDir, "u2.jsonl") });
-    const app = createApp({ config, model: fakeModel, quota: local });
-    const srv = await new Promise<Server>((resolve) => {
-      const s = app.listen(0, "127.0.0.1", () => resolve(s));
-    });
-    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/design`;
-    const post = (cookie?: string) =>
-      fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(linealRequest) });
-    const first = await post();
-    const cookie = first.headers.get("set-cookie")!.split(";")[0]!;
-    await first.text();
-    const second = await post(cookie);
-    expect(second.status).toBe(429);
-    expect((await second.json()).error).toMatch(/diseños/i);
-    await new Promise<void>((r) => srv.close(() => r()));
+    const local = await startServer(fakeModel, { LIMIT_DESIGNS_PER_DAY_SESSION: "1" });
+    expect((await local.post("/api/design", linealRequest)).res.status).toBe(200);
+    const second = await local.post("/api/design", linealRequest);
+    expect(second.res.status).toBe(429);
+    expect(second.json.error).toMatch(/diseños/i);
+    await local.close();
+  });
+
+  it("sin sesión de tienda responde 401 con mensaje propio", async () => {
+    const r = await srv.post("/api/design", linealRequest, "");
+    expect(r.res.status).toBe(401);
+    expect(r.json.error).toBe("Inicia sesión para diseñar tu cocina.");
   });
 
   it("endpoints desconocidos devuelven 404 propio", async () => {
-    const res = await fetch(`${base}/api/variants`);
+    const res = await fetch(`${srv.base}/api/nada`);
     expect(res.status).toBe(404);
     assertNoLeaks(res, await res.text());
   });

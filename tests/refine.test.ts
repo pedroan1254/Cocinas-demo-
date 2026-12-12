@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { brand } from "../config/brand";
 import { planKitchen } from "../api/ai/demoPlanner";
 import { interpretRefine } from "../api/ai/demoRefine";
@@ -10,7 +10,7 @@ import { containsForbidden } from "../api/sanitize";
 import { KitchenDesignSchema } from "../schema/design";
 import { designFor } from "./helpers";
 import { islaRequest, lRequest } from "./fixtures/requests";
-import { assertNoLeaks, startServer, type TestServer } from "./server";
+import { assertNoLeaks, loginAsTenant, startServer, type TestServer } from "./server";
 
 const lineal = { ...structuredClone(islaRequest), brief: { ...structuredClone(islaRequest.brief), layout: "lineal" as const } };
 const lDesign = designFor(lRequest);
@@ -18,9 +18,13 @@ const lDesign = designFor(lRequest);
 describe("POST /api/refine (modo demostración)", () => {
   let srv: TestServer;
   beforeAll(async () => {
-    srv = await startServer(createDemoModel(0), { AI_DEMO_MODE: "true", LIMIT_REFINES_PER_DAY_SESSION: "2", LIMIT_CHAT_MAX_CHARS: "100" });
+    srv = await startServer(createDemoModel(0), { AI_DEMO_MODE: "true", LIMIT_REFINES_PER_DAY_SESSION: "50", LIMIT_CHAT_MAX_CHARS: "100" });
   });
   afterAll(() => srv.close());
+  // Cada prueba usa una tienda nueva para no compartir cupo.
+  beforeEach(async () => {
+    srv.cookie = (await loginAsTenant(srv)).cookie;
+  });
 
   const refine = (message: string, extra: Record<string, unknown> = {}, design = lDesign) => srv.post("/api/refine", { design, message, ...extra });
 
@@ -36,7 +40,7 @@ describe("POST /api/refine (modo demostración)", () => {
     expect(result.design.id).not.toBe(lDesign.id);
     expect(KitchenDesignSchema.safeParse(result.design).success).toBe(true);
     expect(result.reply).toMatch(/granito negro/i);
-    expect(result.quota).toEqual({ limit: 2, remaining: 1 });
+    expect(result.quota).toEqual({ limit: 50, remaining: 49 });
     assertNoLeaks(res, text);
   });
 
@@ -122,8 +126,9 @@ describe("POST /api/refine (modo demostración)", () => {
   });
 
   it("agota la cuota de ajustes y responde 429", async () => {
-    const first = await refine("sin tirador");
-    const cookie = first.cookie;
+    const cookie = (await loginAsTenant(srv, { limitRefinesDay: 2 })).cookie;
+    const first = await srv.post("/api/refine", { design: lDesign, message: "sin tirador" }, cookie);
+    expect(first.res.status).toBe(200);
     const base = { design: lDesign, message: "sin tirador" };
     expect((await srv.post("/api/refine", base, cookie)).res.status).toBe(200);
     const { res, text } = await srv.post("/api/refine", base, cookie);
@@ -153,6 +158,9 @@ describe("POST /api/refine (modelo falso)", () => {
     srv = await startServer(fake, { LIMIT_REFINES_PER_DAY_SESSION: "3" });
   });
   afterAll(() => srv.close());
+  beforeEach(async () => {
+    srv.cookie = (await loginAsTenant(srv)).cookie;
+  });
 
   it("sustituye una respuesta con palabras prohibidas por el respaldo", async () => {
     mode = "forbidden";

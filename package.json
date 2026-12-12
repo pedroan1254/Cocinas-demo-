@@ -4,20 +4,23 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "concurrently -k -n api,web -c green,cyan \"npm:dev:api\" \"npm:dev:web\"",
-    "dev:api": "tsx watch --env-file-if-exists=.env api/server.ts",
+    "dev:api": "tsx watch --disable-warning=ExperimentalWarning --env-file-if-exists=.env api/server.ts",
     "dev:web": "vite",
     "build": "npm run typecheck && vite build && npm run build:server && npm run check:brand",
-    "build:server": "esbuild api/server.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist-server/server.mjs",
+    "build:server": "esbuild api/server.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=dist-server/server.mjs",
     "check:brand": "node scripts/check-brand-leaks.mjs dist",
-    "start": "node --env-file-if-exists=.env dist-server/server.mjs",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env dist-server/server.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "og-image": "tsx scripts/og-image.mts"
+    "og-image": "tsx scripts/og-image.mts",
+    "admin:create": "tsx --env-file-if-exists=.env scripts/admin-create.mts",
+    "admin:reset-password": "tsx --env-file-if-exists=.env scripts/admin-reset-password.mts",
+    "keys:rotate": "tsx --env-file-if-exists=.env scripts/keys-rotate.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

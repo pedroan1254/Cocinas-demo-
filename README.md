@@ -67,18 +67,26 @@ cp .env.example .env
 
 | Variable | Valor |
 | --- | --- |
-| `AI_API_KEY` | Clave de la API del proveedor de IA. Obligatoria en producción. |
+| `AI_API_KEY` | Ya no se usa para las tiendas: cada una tiene su clave (ver «Panel de administración y tiendas»). Opcional y sin efecto. |
+| `AI_ALLOWED_MODELS` | Modelos que el admin puede asignar a una tienda, separados por comas. Por defecto, solo `AI_MODEL`. |
+| `DATA_DIR` | Carpeta de la base SQLite `app.db` (por defecto `data/`). Persistente y con copia de seguridad. |
+| `DATA_ENCRYPTION_KEY` | 64 caracteres hex: clave maestra que cifra (AES-256-GCM) las claves de IA de las tiendas. **Obligatoria en producción.** En desarrollo hay una por defecto con aviso. |
+| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` | Crean el primer admin al arrancar, solo si no existe ninguno (la contraseña no se registra). |
+| `TENANT_SESSION_IDLE_HOURS`, `TENANT_SESSION_MAX_HOURS` | Caducidad de la sesión de tienda: inactividad (12) y absoluta (168 = 7 días). |
+| `ADMIN_SESSION_IDLE_HOURS`, `ADMIN_SESSION_MAX_HOURS` | Ídem para el admin (2 y 12). |
+| `LOGIN_MAX_FAILURES_USER`, `LOGIN_MAX_FAILURES_IP`, `LOGIN_WINDOW_MINUTES` | Bloqueo temporal de inicio de sesión: fallos por usuario (5), por IP (20) y ventana (15 min). |
 | `AI_MODEL` | Modelo a usar. Por defecto `claude-sonnet-5-5`. |
 | `AI_EFFORT` | Profundidad de razonamiento: `low`, `medium` (por defecto), `high`… Más alto, mejor resultado y más coste y latencia. |
 | `AI_DESIGN_RETRIES` | Veces que se devuelven los errores a la IA para que corrija (máximo 2). |
 | `AI_TIMEOUT_MS`, `AI_SDK_RETRIES` | Tiempo máximo por llamada y reintentos de red con espera exponencial. |
-| `AI_DEMO_MODE` | `true` fuerza el modo demostración (sin IA ni coste). |
+| `AI_DEMO_MODE` | `true`: las tiendas sin clave de IA usan el planificador por reglas (sin coste). Por defecto, activo fuera de producción. |
 | `SESSION_SECRET` | Secreto de la cookie de sesión. **Mínimo 32 caracteres en producción.** |
 | `ALLOWED_ORIGINS` | Orígenes permitidos además del propio dominio, separados por comas. |
 | `TRUST_PROXY` | Número de proxies delante de la app (normalmente `1`) para leer la IP real. |
-| `LIMIT_*` | Límites de uso: diseños por sesión y por IP al día y ráfaga por minuto. |
-| `LIMIT_REFINES_PER_DAY_SESSION` | Ajustes con Nova (chat) por sesión y día (por defecto 25). Comparten con los diseños el límite diario y la ráfaga por IP. |
-| `LIMIT_VARIANTS_PER_DAY_SESSION` | Peticiones de variantes (3 diseños cada una) por sesión y día (por defecto 4). |
+| `LIMIT_DESIGNS_PER_DAY_SESSION` | Diseños al día **por defecto de las tiendas nuevas** (10). Cada tienda guarda los suyos y se editan en el panel. |
+| `LIMIT_REFINES_PER_DAY_SESSION` | Ajustes con Nova (chat) al día por defecto de las tiendas nuevas (25). |
+| `LIMIT_VARIANTS_PER_DAY_SESSION` | Peticiones de variantes (3 diseños cada una) al día por defecto de las tiendas nuevas (4). |
+| `LIMIT_BURST_PER_MINUTE_IP` | Ráfaga máxima por IP y minuto (5). |
 | `LIMIT_CHAT_MAX_CHARS` | Longitud máxima de cada mensaje del chat de ajustes (por defecto 500). |
 | `AI_PRICE_*` | Precios por millón de tokens para estimar el coste de cada diseño. |
 | `USAGE_LOG_FILE` | Archivo JSONL con uso y coste por diseño (por defecto `logs/usage.jsonl`). |
@@ -87,14 +95,57 @@ El archivo `.env` está en `.gitignore`: nunca lo subas al repositorio.
 
 ### Usar la clave de otra cuenta
 
-La cuenta que paga la IA de la app es la dueña de la clave puesta en `AI_API_KEY`, y no tiene por qué ser la misma con la que se programa. Para usar otra cuenta:
+La cuenta que paga la IA de cada tienda es la dueña de la clave que se le asigna en el panel (ver la sección siguiente). Para crear una clave de una cuenta:
 
 1. Entra con esa cuenta en la consola de desarrolladores del proveedor (platform.claude.com). Una suscripción de chat no da acceso a la API: hace falta una cuenta de la consola con facturación.
 2. Crea un *workspace* solo para esta app y ponle un **límite de gasto mensual**.
-3. Genera una clave de API en ese workspace y ponla en el `.env` **del servidor** (`AI_API_KEY=…`). Deja `AI_MODEL=claude-sonnet-5-5`.
-4. Reinicia la app. El consumo y el coste estimado de cada diseño, ajuste y variante quedan en `logs/usage.jsonl`, y el gasto real en la consola de esa cuenta.
+3. Genera una clave de API en ese workspace y pégala en el panel de administración, en la ficha de la tienda. Deja `AI_MODEL=claude-sonnet-5-5`.
+4. El consumo y el coste estimado de cada diseño, ajuste y variante quedan en `logs/usage.jsonl`, y el gasto real en la consola de esa cuenta.
 
 La clave nunca llega al navegador ni al repositorio: si alguna vez se expone, revócala en la consola y genera otra.
+
+---
+
+## Panel de administración y tiendas
+
+Los clientes son **tiendas de cocinas**. Cada tienda tiene un usuario con contraseña para entrar en la app y **su propia clave de IA** (con la que paga su consumo). La landing es pública; para diseñar hay que iniciar sesión como tienda. Los admins internos gestionan todo desde `/api/admin/*` (el frontend del panel lo consume).
+
+**Datos:** SQLite con `node:sqlite` (Node 22.13+, sin dependencias nativas) en `DATA_DIR/app.db`. Las migraciones se aplican solas al arrancar (tabla `schema_version`). El aviso experimental de Node se silencia en `npm start` y en el Dockerfile.
+
+### Crear el primer admin
+
+```bash
+npm run admin:create -- --email tu@correo.es --password 'una-contraseña-larga'
+npm run admin:reset-password -- --email tu@correo.es --password 'otra-contraseña-larga'
+```
+
+O por entorno: `ADMIN_BOOTSTRAP_EMAIL` y `ADMIN_BOOTSTRAP_PASSWORD` crean el admin al arrancar si no existe ninguno (el log lo indica, sin la contraseña). La contraseña tiene mínimo 10 caracteres.
+
+### Dar de alta una tienda con su clave de IA
+
+1. Entra en el panel como admin y crea la tienda: nombre, usuario y (opcional) contraseña. Si no la indicas se genera una de 14 caracteres que **se muestra una sola vez**; la tienda deberá cambiarla en su primer acceso.
+2. Recomendado: **una cuenta de la consola del proveedor por tienda** (o un *workspace* por tienda) con **límite de gasto mensual** en la consola; así cada tienda paga su consumo y un abuso no afecta a las demás. Genera la clave en esa cuenta y pégala en la ficha de la tienda («Probar clave» la comprueba listando modelos; no verifica el saldo).
+3. Ajusta los límites diarios (diseños, ajustes, variantes), el presupuesto mensual opcional (al superarlo se bloquea hasta el mes siguiente), el modelo (solo de `AI_ALLOWED_MODELS`) y el estado (suspender/activar).
+
+La clave se guarda cifrada con AES-256-GCM; **nunca** se devuelve al navegador (solo `hasKey` y los 4 últimos caracteres) ni se registra. Una tienda sin clave usa el modo demostración si está activo; si no, ve «Tu cuenta todavía no tiene la IA configurada».
+
+**Modo de una sola tienda:** no hay uno especial; crea una tienda con su clave. `AI_API_KEY` global no se usa.
+
+### Copias de seguridad
+
+Copia `data/app.db` (con la app parada, o con `sqlite3 app.db ".backup copia.db"`; en modo WAL incluye también `app.db-wal`). Guarda `DATA_ENCRYPTION_KEY` **aparte y de forma segura**: sin ella las claves de IA guardadas no se pueden descifrar.
+
+### Rotar `DATA_ENCRYPTION_KEY`
+
+1. Copia `data/app.db`.
+2. Con la app parada: `OLD_KEY=<actual> NEW_KEY=<nueva> npm run keys:rotate` (vuelve a cifrar todas las claves de IA en una transacción; si alguna no descifra, no cambia nada).
+3. Pon `NEW_KEY` en `DATA_ENCRYPTION_KEY` y arranca.
+
+### Seguridad resumida
+
+Contraseñas con scrypt (N=2^15); cookies `ses` (tienda) y `adm` (admin) httpOnly, SameSite=Lax y Secure en producción, separadas; la tienda caduca a las 12 h de inactividad o a los 7 días, el admin a las 2 h o 12 h; bloqueo tras 5 fallos en 15 min; las peticiones que modifican datos exigen `Content-Type: application/json` y el `Origin` propio.
+
+Limitaciones conocidas: las cuotas diarias y el bloqueo de login están en memoria (se reinician con el servidor y no se comparten entre instancias); el presupuesto mensual sí se calcula desde la base.
 
 ---
 
@@ -105,7 +156,7 @@ La clave nunca llega al navegador ni al repositorio: si alguna vez se expone, re
 ```bash
 docker build -t marca-cocinas .
 docker run -d --name cocinas -p 8787:8787 --env-file .env \
-  -v $(pwd)/logs:/app/logs marca-cocinas
+  -v $(pwd)/logs:/app/logs -v $(pwd)/data:/app/data marca-cocinas
 ```
 
 La imagen compila el proyecto (incluido el control de marca), instala solo las dependencias de producción y arranca como usuario sin privilegios, con comprobación de salud en `/api/health`.
@@ -133,7 +184,8 @@ location / {
 
 Lista de comprobación de producción:
 
-- [ ] `NODE_ENV=production`, `AI_API_KEY` y `SESSION_SECRET` (32 caracteres o más) definidos.
+- [ ] `NODE_ENV=production`, `SESSION_SECRET` (32 caracteres o más) y `DATA_ENCRYPTION_KEY` (64 hex) definidos; primer admin creado.
+- [ ] Carpeta `data/` persistente y con copia de seguridad.
 - [ ] `seo.siteUrl` de `config/brand.ts` apunta al dominio real (canonical, OG y JSON-LD).
 - [ ] HTTPS activo (la cookie de sesión es `Secure` en producción).
 - [ ] `npm run build` termina sin errores (incluido `check:brand`).

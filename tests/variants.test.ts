@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { planKitchen } from "../api/ai/demoPlanner";
 import { createDemoModel, emptyUsage, type LayoutModel } from "../api/ai/model";
 import { KitchenDesignSchema } from "../schema/design";
@@ -6,7 +6,7 @@ import { designFor } from "./helpers";
 import { assembleDesign } from "../api/ai/layout";
 import { normalizeDesign, validateDesign } from "../validation";
 import { islaRequest, linealRequest, lRequest } from "./fixtures/requests";
-import { assertNoLeaks, startServer, type TestServer } from "./server";
+import { assertNoLeaks, loginAsTenant, startServer, type TestServer } from "./server";
 
 /** Cocina en L de 360 × 260 cm. */
 const small = structuredClone(lRequest);
@@ -25,6 +25,9 @@ describe("POST /api/variants (modo demostración)", () => {
     srv = await startServer(createDemoModel(0), { AI_DEMO_MODE: "true", LIMIT_VARIANTS_PER_DAY_SESSION: "1" });
   });
   afterAll(() => srv.close());
+  beforeEach(async () => {
+    srv.cookie = (await loginAsTenant(srv)).cookie;
+  });
 
   it("devuelve 3 variantes válidas, al menos 2 distintas, y done", async () => {
     const { res, text, events, cookie } = await srv.post("/api/variants", { design });
@@ -75,6 +78,9 @@ describe("POST /api/variants (modelo falso)", () => {
     srv = await startServer(fake, { LIMIT_VARIANTS_PER_DAY_SESSION: "2" });
   });
   afterAll(() => srv.close());
+  beforeEach(async () => {
+    srv.cookie = (await loginAsTenant(srv)).cookie;
+  });
 
   it("una variante falla (variant-error) y las otras dos llegan", async () => {
     const { res, text, events, cookie } = await srv.post("/api/variants", { design });
