@@ -7,6 +7,7 @@ import "./styles/wizard.css";
 import "./styles/workspace.css";
 import "./styles/floorplan.css";
 import "./styles/chat.css";
+import "./styles/editor.css";
 
 import { brand } from "../config/brand";
 import type { KitchenDesign } from "../schema/design";

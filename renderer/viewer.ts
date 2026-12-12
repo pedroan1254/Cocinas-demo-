@@ -5,6 +5,7 @@ import type { KitchenDesign, Materials } from "../schema/design";
 import { buildKitchen, GeometryCache, type BuiltKitchen, type OpenableRuntime } from "./builder";
 import { buildSceneSpec } from "./layout";
 import { MaterialLibrary } from "./materials";
+import { selectionBox } from "./selection";
 
 export type ViewPreset = "perspective" | "front" | "top";
 
@@ -13,10 +14,13 @@ export interface ViewerOptions {
   /** Mensajes para lectores de pantalla (p. ej. "Puerta abierta"). */
   announce?: (message: string) => void;
   onMeasure?: (cm: number | null, points: number) => void;
+  /** Con la selección activa: id del módulo o alto tocado (null si se toca fuera). */
+  onSelect?: (id: string | null) => void;
 }
 
 const CM = 0.01;
 const DAY_BG = "#E3DDD3";
+const ACCENT = "#2F5A4C";
 /** Normal hacia el interior de cada pared (mundo). */
 const INWARD: Record<"A" | "B" | "C" | "D", [number, number]> = { A: [0, 1], B: [-1, 0], C: [0, -1], D: [1, 0] };
 
@@ -50,6 +54,9 @@ export class KitchenViewer {
   private measurePts: THREE.Vector3[] = [];
   private measureGroup = new THREE.Group();
   private measureLabel: HTMLDivElement;
+  private selectOn = false;
+  private highlightId: string | null = null;
+  private highlightGroup = new THREE.Group();
   private roomSize = new THREE.Vector3(4, 2.6, 3);
   private disposed = false;
   private envTex: THREE.Texture;
@@ -93,7 +100,7 @@ export class KitchenViewer {
     this.sun.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.02;
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.nightLights, this.measureGroup);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.nightLights, this.measureGroup, this.highlightGroup);
 
     this.measureLabel = document.createElement("div");
     this.measureLabel.className = "viewer-measure-label";
@@ -142,6 +149,40 @@ export class KitchenViewer {
     this.lib.apply(m);
     if (geometryChanged) this.rebuild(true);
     else this.lib.fitFloor(this.design.room.length, this.design.room.width);
+    this.requestRender();
+  }
+
+  /** Con la selección activa, tocar un mueble lo selecciona (en vez de abrir sus puertas). */
+  setSelectMode(on: boolean) {
+    this.selectOn = on;
+    if (on && this.measureOn) this.setMeasureMode(false);
+    if (!on) this.highlight(null);
+    this.renderer.domElement.style.cursor = "";
+  }
+
+  /** Dibuja un contorno alrededor del módulo o alto con ese identificador. */
+  highlight(id: string | null) {
+    this.highlightId = id;
+    for (const child of [...this.highlightGroup.children]) {
+      this.highlightGroup.remove(child);
+      const m = child as THREE.Mesh | THREE.LineSegments;
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+    const box = id && this.design ? selectionBox(this.design, id) : null;
+    if (box) {
+      const pad = 0.6;
+      const size = new THREE.Vector3(box.x1 - box.x0 + pad * 2, box.y1 - box.y0 + pad * 2, box.z1 - box.z0 + pad * 2).multiplyScalar(CM);
+      const center = new THREE.Vector3((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, (box.z0 + box.z1) / 2).multiplyScalar(CM);
+      const geo = new THREE.BoxGeometry(size.x, size.y, size.z);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: ACCENT, depthTest: false, transparent: true }));
+      const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
+      for (const o of [edges, fill]) {
+        o.position.copy(center);
+        o.renderOrder = 12;
+        this.highlightGroup.add(o);
+      }
+    }
     this.requestRender();
   }
 
@@ -243,6 +284,7 @@ export class KitchenViewer {
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.measureLabel.remove();
+    this.highlight(null);
   }
 
   /* ---------- Escena ---------- */
@@ -270,6 +312,7 @@ export class KitchenViewer {
     this.placeSun();
     this.buildNightLights();
     this.clearMeasure();
+    this.highlight(this.highlightId && selectionBox(this.design, this.highlightId) ? this.highlightId : null);
     this.requestRender();
   }
 
@@ -346,6 +389,7 @@ export class KitchenViewer {
     const moved = Math.hypot(e.clientX - this.pointer.x, e.clientY - this.pointer.y);
     if (moved > 6 || performance.now() - this.pointer.down > 600) return;
     if (this.measureOn) this.addMeasurePoint(e);
+    else if (this.selectOn) this.tapSelect(e);
     else this.tapOpenable(e);
   };
 
@@ -356,7 +400,8 @@ export class KitchenViewer {
     requestAnimationFrame(() => {
       this.hoverPending = false;
       const hit = this.raycast(e, this.kitchen?.interactive ?? []);
-      this.renderer.domElement.style.cursor = hit?.object.userData.openable ? "pointer" : "";
+      const over = this.selectOn ? this.pickElementId(hit?.object ?? null) : hit?.object.userData.openable;
+      this.renderer.domElement.style.cursor = over ? "pointer" : "";
     });
   };
 
@@ -365,6 +410,21 @@ export class KitchenViewer {
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
     return this.raycaster.intersectObjects(objects, false).find((hit) => isShown(hit.object)) ?? null;
+  }
+
+  /** Sube por la jerarquía hasta el grupo cuyo nombre es el id de un módulo o alto. */
+  private pickElementId(obj: THREE.Object3D | null): string | null {
+    if (!this.design) return null;
+    const d = this.design;
+    const ids = new Set([...d.runs.flatMap((r) => r.modules.map((m) => m.id)), ...(d.island?.modules.map((m) => m.id) ?? []), ...d.uppers.map((u) => u.id)]);
+    for (let n = obj; n; n = n.parent) if (ids.has(n.name)) return n.name;
+    return null;
+  }
+
+  private tapSelect(e: PointerEvent) {
+    if (!this.kitchen) return;
+    const hit = this.raycast(e, [...this.kitchen.interactive, ...this.kitchen.measurable]);
+    this.opts.onSelect?.(this.pickElementId(hit?.object ?? null));
   }
 
   private tapOpenable(e: PointerEvent) {

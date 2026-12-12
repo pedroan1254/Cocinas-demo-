@@ -5,6 +5,7 @@ import floorplanCss from "../styles/floorplan.css?inline";
 import { requestRefine, type QuotaInfo, type RefineResult } from "../api";
 import { formatNumber, h, prefersReducedMotion, svgIcon } from "../dom";
 import { ICONS } from "../icons";
+import { createEditor } from "../editor";
 import { createChat, type ChatMessage } from "./chat";
 import { segmented, setRadioValue, swatchGroup } from "./fields";
 import { floorPlanElement, floorPlanLegend, floorPlanSvg } from "./floorPlan";
@@ -32,7 +33,7 @@ const MODULE_NAMES: Record<BaseModule["type"], string> = {
 
 const WALL_TITLES: Record<WallId, string> = { A: "Pared A · fondo", B: "Pared B · derecha", C: "Pared C · frente", D: "Pared D · izquierda" };
 
-export type DesignChangeSource = "refine" | "variant" | "undo" | "redo" | "materials";
+export type DesignChangeSource = "refine" | "variant" | "undo" | "redo" | "materials" | "edit";
 /** "new": diseño del formulario (reinicia deshacer y chat). "regenerate": otra propuesta (apila deshacer). "restore": volver a mostrar. */
 export type ShowMode = "new" | "regenerate" | "restore";
 
@@ -94,6 +95,30 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     ),
   );
 
+  /* ---------- Editor manual de muebles (sin IA ni servidor) ---------- */
+  const editor = createEditor({
+    getDesign: () => design,
+    commit: (next) => {
+      if (design) history.push(design);
+      applyDesign(next, "edit");
+    },
+    onActiveChange: (on) => {
+      stage.classList.toggle("is-editing", on);
+      if (on) requestAnimationFrame(() => ensureTouchTargets());
+      if (on && measureOn) toggleMeasure(false);
+      viewer?.setSelectMode(on);
+      hint.textContent = on ? "Toca un mueble para editarlo · Arrastra para girar" : defaultHint;
+      placeInspector();
+      if (on && !wideMQ.matches) requestAnimationFrame(() => stage.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }));
+      requestAnimationFrame(() => viewer?.resize());
+    },
+    onSelectionChange: (id) => {
+      viewer?.highlight(id);
+      if (id && wideMQ.matches && editor.active && tabs[editTabIndex]!.panel.hidden) selectTab(editTabIndex);
+    },
+    announce: opts.announce,
+  });
+
   /* ---------- Escenario: barra de vista, visor 3D y planta ---------- */
   const canvasHost = h("div", {
     class: "ws-canvas",
@@ -125,14 +150,22 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     h("div", { class: "ws-toolbar__group", role: "group", "aria-label": "Vista" }, viewBtn("perspective", "3D", ICONS.cube), viewBtn("front", "Frontal", ICONS.front), viewBtn("top", "Planta", ICONS.top)),
     h("div", { class: "ws-toolbar__group" }, nightBtn, measureBtn, openBtn),
   );
-  const hint = h("p", { class: "ws-hint" }, "Arrastra para girar · Toca puertas y cajones para abrirlos");
+  const defaultHint = "Arrastra para girar · Toca puertas y cajones para abrirlos";
+  const hint = h("p", { class: "ws-hint" }, defaultHint);
   const view3d = h("div", { class: "ws-view ws-view--3d" }, canvasHost, skeleton, fallback, measureStatus, hint, toolbar);
 
   // Planta acotada: el contenido se regenera con cada cambio de diseño.
   const planSheet = h("div", { class: "ws-plan__sheet" });
   const planScroll = h("div", { class: "ws-plan__scroll", tabindex: 0, role: "region", "aria-label": "Planta acotada. Si no cabe en pantalla, desplázala con el dedo o las flechas." }, planSheet);
   const planLegend = h("details", { class: "ws-plan__legend" }, h("summary", {}, "Leyenda de la planta"), floorPlanLegend());
-  const view2d = h("div", { class: "ws-view ws-view--plan", hidden: true }, planScroll, planLegend);
+  const planZoomBtn = h(
+    "button",
+    { type: "button", class: "btn btn--soft btn--sm", "aria-pressed": "false", onclick: () => setPlanZoom(!planZoom, true) },
+    svgIcon(ICONS.zoomIn),
+    h("span", {}, "Ampliar"),
+  );
+  const planTools = h("div", { class: "ws-plan__tools", hidden: true }, planZoomBtn);
+  const view2d = h("div", { class: "ws-view ws-view--plan", hidden: true }, planTools, planScroll, planLegend);
 
   const modeBtn = (value: "3d" | "plan", label: string, icon: string) => {
     const b = h("button", { type: "button", class: "view-switch__btn", "aria-pressed": String(value === mode), onclick: () => setMode(value) }, svgIcon(icon), h("span", {}, label));
@@ -146,8 +179,23 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => printPlan() }, svgIcon(ICONS.printer), h("span", {}, "Imprimir planta")),
     h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => downloadSvg() }, svgIcon(ICONS.download), h("span", {}, "Descargar SVG")),
   );
-  const stagebar = h("div", { class: "ws-stagebar" }, h("div", { class: "view-switch", role: "group", "aria-label": "Vista del escenario" }, mode3dBtn, modePlanBtn), planActions);
-  const stage = h("div", { class: "ws-stage" }, stagebar, h("div", { class: "ws-stage__body" }, view3d, view2d));
+  const stagebar = h(
+    "div",
+    { class: "ws-stagebar" },
+    h("div", { class: "view-switch", role: "group", "aria-label": "Vista del escenario" }, mode3dBtn, modePlanBtn),
+    h("div", { class: "ws-stagebar__tools" }, editor.toggleBtn, planActions),
+  );
+  const stage = h("div", { class: "ws-stage", "data-mode": "3d" }, stagebar, editor.bar, h("div", { class: "ws-stage__body" }, view3d, view2d), editor.inspector);
+  // En móvil y tablet el inspector es una hoja fija: la planta deja ese hueco libre y la selección se desplaza por encima.
+  new ResizeObserver(() => {
+    const sheet = !wideMQ.matches && editor.active && !editor.inspector.hidden ? editor.inspector.offsetHeight : 0;
+    stage.style.setProperty("--ed-sheet-h", `${sheet}px`);
+    document.documentElement.style.scrollPaddingBottom = sheet ? `${sheet + 16}px` : "";
+    if (sheet) requestAnimationFrame(() => editor.reveal());
+  }).observe(editor.inspector);
+  stage.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") editor.escape(e);
+  });
 
   /* ---------- Panel lateral ---------- */
   const chat = createChat({
@@ -163,10 +211,12 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     announce: opts.announce,
   });
 
-  const tabs: { id: string; label: string; panel: HTMLElement; btn?: HTMLButtonElement }[] = [
+  const tabs: { id: string; label: string; panel: HTMLElement; btn?: HTMLButtonElement; hidden?: boolean }[] = [
     { id: "ws-tab-design", label: "Diseño", panel: h("div", { class: "ws-tabpanel" }) },
     { id: "ws-tab-chat", label: `Ajustar con ${brand.assistant.name}`, panel: h("div", { class: "ws-tabpanel ws-tabpanel--chat" }, chat.el) },
     { id: "ws-tab-finishes", label: "Acabados", panel: h("div", { class: "ws-tabpanel" }) },
+    // Solo en escritorio y con la edición activa: aquí vive el inspector del mueble.
+    { id: "ws-tab-edit", label: "Editar", panel: h("div", { class: "ws-tabpanel ws-tabpanel--edit" }), hidden: true },
   ];
   const tablist = h("div", { class: "ws-tabs", role: "tablist", "aria-label": "Panel del diseño" });
   tabs.forEach((t, i) => {
@@ -179,7 +229,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
       if (!keys.includes(e.key)) return;
       e.preventDefault();
-      const j = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      const vis = tabs.map((_, k) => k).filter((k) => !tabs[k]!.hidden);
+      const at = vis.indexOf(i);
+      const j = e.key === "Home" ? vis[0]! : e.key === "End" ? vis[vis.length - 1]! : vis[(at + (e.key === "ArrowRight" ? 1 : -1) + vis.length) % vis.length]!;
       selectTab(j);
       tabs[j]!.btn!.focus();
     });
@@ -189,6 +241,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     // El panel del chat ya contiene controles enfocables; los demás se desplazan con teclado.
     if (!t.panel.classList.contains("ws-tabpanel--chat")) t.panel.tabIndex = 0;
     t.panel.hidden = i !== 0;
+    t.btn.hidden = Boolean(t.hidden);
     tablist.append(t.btn);
   });
   function selectTab(i: number) {
@@ -199,6 +252,19 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     });
     if (i === 1) chat.scrollToEnd();
   }
+  const editTabIndex = tabs.findIndex((t) => t.id === "ws-tab-edit");
+  const wideMQ = window.matchMedia("(min-width: 1000px)");
+  /** Escritorio: el inspector va en la pestaña «Editar» del panel. Móvil y tablet: hoja inferior del escenario. */
+  function placeInspector() {
+    const wide = wideMQ.matches;
+    (wide ? tabs[editTabIndex]!.panel : stage).append(editor.inspector);
+    const showTab = wide && editor.active;
+    tabs[editTabIndex]!.hidden = !showTab;
+    tabs[editTabIndex]!.btn!.hidden = !showTab;
+    if (!showTab && !tabs[editTabIndex]!.panel.hidden) selectTab(0);
+    else if (showTab) selectTab(editTabIndex);
+  }
+  wideMQ.addEventListener("change", () => placeInspector());
   const panel = h("aside", { class: "ws-panel", "aria-label": "Detalles del diseño" }, tablist, ...tabs.map((t) => t.panel));
 
   root.replaceChildren(
@@ -360,6 +426,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
         viewer = new mod.KitchenViewer(canvasHost, {
           reducedMotion: prefersReducedMotion(),
           announce: opts.announce,
+          onSelect: (id) => {
+            if (editor.active) editor.select(id);
+          },
           onMeasure: (cm, points) => {
             if (!measureOn) return;
             measureStatus.textContent =
@@ -419,9 +488,70 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     meta.textContent = `${d.room.length} × ${d.room.width} cm · ${findFinish(FRONT_FINISHES, d.materials.front).label} · ${findFinish(COUNTERTOPS, d.materials.countertop).label}`;
   }
 
+  /** La planta se ajusta al ancho disponible; «Ampliar» la muestra a tamaño de detalle con desplazamiento. */
+  let planZoom = false;
+  let lastFit = 0;
+  const stageFitWidth = () => (stage.clientWidth ? stage.clientWidth - 24 : 0);
+
   function renderPlan(d: KitchenDesign) {
-    planSheet.replaceChildren(floorPlanElement(d, { title: `Planta acotada de tu cocina ${layoutPhrase(d.brief.layout)}` }));
+    lastFit = stageFitWidth();
+    const svg = floorPlanElement(d, {
+      title: `Planta acotada de tu cocina ${layoutPhrase(d.brief.layout)}`,
+      fitWidth: planZoom || !lastFit ? undefined : lastFit,
+    });
+    planSheet.replaceChildren(svg);
+    sizePlanSheet(svg, d);
+    editor.render(d, svg);
+    const reduced = svg.getAttribute("data-reduced") === "true";
+    planTools.hidden = !(reduced || planZoom);
   }
+
+  /** En ampliado, el ancho es el justo para que el módulo más estrecho mida al menos 44 px (y el texto se lea). */
+  function sizePlanSheet(svg: SVGSVGElement, d: KitchenDesign) {
+    planSheet.classList.toggle("is-zoomed", planZoom);
+    if (!planZoom) {
+      planSheet.style.minWidth = "";
+      return;
+    }
+    const vbW = svg.viewBox.baseVal.width || 600;
+    const minModule = Math.min(...[...d.runs.flatMap((r) => r.modules), ...(d.island?.modules ?? [])].filter((m) => m.type !== "filler").map((m) => m.width), 60);
+    planSheet.style.minWidth = `${Math.round(Math.min(1700, Math.max(760, (vbW * 44) / Math.max(minModule, 30))))}px`;
+  }
+
+  function setPlanZoom(on: boolean, announceIt = false) {
+    if (on === planZoom) return;
+    planZoom = on;
+    planZoomBtn.setAttribute("aria-pressed", String(on));
+    planZoomBtn.replaceChildren(svgIcon(on ? ICONS.zoomOut : ICONS.zoomIn), h("span", {}, on ? "Ajustar" : "Ampliar"));
+    planZoomBtn.setAttribute("aria-label", on ? "Ajustar la planta al ancho" : "Ampliar la planta para ver el detalle");
+    if (design) renderPlan(design);
+    // Centra la vista en la selección, si la hay.
+    requestAnimationFrame(() => {
+      const sel = planSheet.querySelector<SVGElement>('[aria-selected="true"]');
+      if (sel) sel.scrollIntoView({ block: "center", inline: "center" });
+      else planScroll.scrollTo({ left: 0, top: 0 });
+    });
+    if (announceIt) opts.announce(on ? "Planta ampliada" : "Planta ajustada al ancho");
+  }
+
+  /** En móvil, si a ancho ajustado los módulos miden menos de 44 px, se amplía al editar. */
+  function ensureTouchTargets() {
+    if (!editor.active || mode !== "plan" || planZoom) return;
+    const svg = planSheet.querySelector("svg");
+    if (!svg) return;
+    const coarse = window.matchMedia("(pointer: coarse)").matches || svg.getAttribute("data-reduced") === "true";
+    if (!coarse) return;
+    const widths = [...svg.querySelectorAll<SVGElement>("[data-module-id]")].filter((e) => e.getAttribute("data-module-type") !== "filler").map((e) => e.getBoundingClientRect().width);
+    if (widths.length && Math.min(...widths) < 44) {
+      setPlanZoom(true);
+      opts.announce("Planta ampliada para poder tocar los muebles.");
+    }
+  }
+
+  window.addEventListener("resize", () => {
+    if (!design || editor.isDragging() || Math.abs(stageFitWidth() - lastFit) < 30) return;
+    renderPlan(design);
+  });
 
   function renderAll(d: KitchenDesign) {
     renderHeading(d);
@@ -438,6 +568,8 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     try {
       await ensureViewer();
       viewer!.setDesign(d);
+      viewer!.setSelectMode(editor.active);
+      if (editor.active) viewer!.highlight(editor.selectedId);
       const roomKey = JSON.stringify(d.room);
       if (roomKey !== lastRoomKey) viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === "perspective")));
       lastRoomKey = roomKey;
@@ -493,6 +625,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     for (const b of [undoBtn, redoBtn]) {
       if (b.disabled && document.activeElement === b) title.focus({ preventScroll: true });
     }
+    editor.setLocked(chatBusy);
     chat.setUndoState(rev, history.canUndo && !chatBusy);
   }
 
@@ -541,13 +674,17 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     if (next === mode) return;
     mode = next;
     const plan = next === "plan";
+    stage.dataset.mode = next;
     view3d.hidden = plan;
     view2d.hidden = !plan;
     planActions.hidden = !plan;
     pngBtn.hidden = plan;
     mode3dBtn.setAttribute("aria-pressed", String(!plan));
     modePlanBtn.setAttribute("aria-pressed", String(plan));
-    if (plan) planScroll.scrollTo({ left: 0, top: 0 });
+    if (plan) {
+      planScroll.scrollTo({ left: 0, top: 0 });
+      requestAnimationFrame(() => ensureTouchTargets());
+    }
     else requestAnimationFrame(() => viewer?.resize());
     opts.announce(plan ? "Planta acotada" : "Vista 3D");
   }
