@@ -123,7 +123,8 @@ export class KitchenViewer {
 
   setDesign(design: KitchenDesign, materials: Materials = design.materials) {
     const firstTime = !this.design;
-    const roomChanged = !this.design || this.design.room !== design.room;
+    // Comparación por valor: un ajuste que no toca la sala no debe mover la cámara.
+    const roomChanged = !this.design || JSON.stringify(this.design.room) !== JSON.stringify(design.room);
     this.design = design;
     this.materials = { ...materials };
     this.lib.apply(materials);

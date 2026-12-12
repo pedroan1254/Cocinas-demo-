@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { KitchenDesign } from "../../schema/design";
 import type { DesignRequest } from "../../schema/request";
 import { normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
-import { sanitizeList, sanitizeText } from "../sanitize";
+import { sanitizeNotes } from "../sanitize";
 import { AiLayoutSchema, assembleDesign } from "./layout";
 import { addUsage, emptyUsage, type LayoutModel, type TokenUsage } from "./model";
 import type { VariantDirective } from "./variants";
@@ -82,10 +82,7 @@ export async function runDesign(
   if (!best) throw new DesignFailure(failures.join("; ") || "no-proposal", usage, attempt);
 
   const { design, report } = best;
-  design.notes = {
-    summary: sanitizeText(design.notes.summary) || "Te proponemos esta distribución a partir de tus medidas y preferencias.",
-    warnings: sanitizeList(design.notes.warnings),
-  };
+  design.notes = sanitizeNotes(design.notes, "Te proponemos esta distribución a partir de tus medidas y preferencias.");
   design.issues = report.issues;
   progress("done", attempt);
   return { design, report, attempts: Math.min(attempt + 1, opts.maxRetries + 1), usage, failures };

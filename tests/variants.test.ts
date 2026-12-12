@@ -3,7 +3,9 @@ import { planKitchen } from "../api/ai/demoPlanner";
 import { createDemoModel, emptyUsage, type LayoutModel } from "../api/ai/model";
 import { KitchenDesignSchema } from "../schema/design";
 import { designFor } from "./helpers";
-import { lRequest } from "./fixtures/requests";
+import { assembleDesign } from "../api/ai/layout";
+import { normalizeDesign, validateDesign } from "../validation";
+import { islaRequest, linealRequest, lRequest } from "./fixtures/requests";
 import { assertNoLeaks, startServer, type TestServer } from "./server";
 
 /** Cocina en L de 360 × 260 cm. */
@@ -95,4 +97,26 @@ describe("POST /api/variants (modelo falso)", () => {
     expect((await s.get("/api/quota", cookie)).json.variants).toEqual({ limit: 2, remaining: 2 });
     await s.close();
   });
+});
+
+describe("planKitchen con variantes (modo demostración)", () => {
+  const lineal = structuredClone(linealRequest);
+  lineal.room.length = 360;
+  lineal.room.width = 260;
+  const shape = (l: { runs: unknown; uppers: unknown; island: unknown }) => JSON.stringify([l.runs, l.uppers, l.island]);
+  const build = (req: typeof lRequest, variant: "equilibrada" | "almacenaje" | "encimera") => {
+    const layout = planKitchen(req, { variant });
+    const d = normalizeDesign(assembleDesign(req, layout, "t", "-"));
+    return { layout: { runs: d.runs, uppers: d.uppers, island: d.island }, errors: validateDesign(d).errors };
+  };
+
+  for (const [name, req] of [["lineal 360×260", lineal], ["L", lRequest], ["isla", islaRequest]] as const) {
+    it(`${name}: al menos 2 de las 3 variantes difieren del diseño de partida y todas validan`, () => {
+      const start = build(req, "equilibrada");
+      const all = (["equilibrada", "almacenaje", "encimera"] as const).map((v) => build(req, v));
+      for (const v of all) expect(v.errors).toEqual([]);
+      const different = all.filter((v) => shape(v.layout) !== shape(start.layout));
+      expect(different.length).toBeGreaterThanOrEqual(2);
+    });
+  }
 });

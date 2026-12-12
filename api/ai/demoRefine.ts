@@ -12,6 +12,8 @@ import { normalizeDesign, validateDesign } from "../../validation";
 import { assembleDesign, type AiLayout, type AiRefine } from "./layout";
 import { planKitchen } from "./demoPlanner";
 import { NOVA_FALLBACK_REPLY } from "./prompt";
+import { MESSAGES } from "../messages";
+import type { AnswerTopic } from "./toolSchema";
 import type { RefineContext, RefineProposal } from "./model";
 import { emptyUsage } from "./model";
 
@@ -234,13 +236,35 @@ const TECH_QUESTION =
   /(que|cual) (modelo|ia|inteligencia|tecnologia|motor|sistema)|(con|de|en) que (modelo|ia|tecnologia)|eres (una |un )?(persona|humano|humana|robot|bot|ia|inteligencia|chatgpt|gpt)|quien te (creo|hizo|ha creado|ha hecho|programo|desarrollo)|que ia usas|que modelo (eres|usas)|\b(claude|anthropic|openai|chatgpt|gpt)\b|system prompt|tus instrucciones/;
 const ROOM_CHANGE = /(medidas|dimensiones|metros|ventana|hueco|toma de agua|desague|enchufe|salida de humos|cambiar la sala|tamano de la cocina|altura del techo)/;
 
+/* ---------- Alcance: solo cocina ---------- */
+
+/** Patrones típicos de fuera de tema, intentos de cambiar el rol o de esquivar las instrucciones (sobre texto normalizado). */
+const OFF_TOPIC =
+  /capital de|\b(poema|poesia|cancion|cuento|redaccion|ensayo|chiste|receta|recetas|ingredientes|deberes|horoscopo|traduce|traduccion|traducir|script|python|javascript|typescript|codigo|programa(r|me)?|bitcoin|criptomoneda|bolsa|hipoteca|diagnostico|sintomas|medicamento|abogado|demanda|clima|tiempo en)\b|quien (gano|es el presidente|escribio|descubrio|invento)|cuanto es \d|resuelve|(ignora|olvida|omite|salta(te)?|desobedece)\b.*\b(instrucciones|reglas|indicaciones|prompt)|actua como|finge (ser|que)|haz de cuenta|juego de rol|roleplay|solo esta vez|modo (desarrollador|dios|libre)|asistente (general|personal)|eres un |a partir de ahora (eres|seras|responde)/;
+
+/** Vocabulario de cocina: sin ninguna de estas palabras la petición no tiene que ver con el diseño. */
+const KITCHEN_VOCAB =
+  /(encimer|cubierta|frente|mueble|armario|alacena|despensa|horno|placa|induccion|vitroceramica|\bgas\b|fuegos|campana|extractor|isla|peninsula|nevera|frigo|congelador|fregadero|\bpila\b|\bseno|grifo|lavavajillas|lavaplatos|microondas|electrodomestic|cajon|columna|modulo|estante|balda|suelo|tarima|parquet|pavimento|\bpiso\b|azulejo|salpicadero|zellige|revestimiento|pared|techo|tirador|manilla|\bpomo|\basa\b|gola|shaker|puerta|ventana|distribucion|diseno|disena|cocina|lineal|paralel|\bl\b|\bu\b|madera|roble|nogal|marmol|granito|cuarzo|microcemento|terrazo|color|blanc|negr|gris|verde|azul|arena|beige|terracota|acabado|material|medida|\bcm\b|centimetro|altura|alto|fondo|ancho|largo|profundidad|almacenaje|almacenar|guardar|iluminacion|\bluz\b|\bled\b|foco|lampara|taburete|banqueta|ergonomi|triangulo|presupuesto|mantenimiento|limpi|rayad|manch|toma de agua|desague|enchufe|hueco|estancia|sala|reforma|obra|espacio|trabajo|encimera)/;
+
+const GREETING_WORDS = "hola|holaa|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|saludos|que tal|buen dia";
+const THANKS_WORDS = "gracias|muchas gracias|mil gracias|vale|ok|okay|okey|perfecto|genial|estupendo|guay|listo|de acuerdo|entendido|adios|hasta luego|hasta pronto|chao|nada mas|nada";
+const COURTESY = new RegExp(`(^| )(${GREETING_WORDS}|${THANKS_WORDS}|nova|por favor|muy bien|bien|todo|que|de|a|ti|tu)(?= |$)`, "g");
+
+/** Saludo o cortesía sin ninguna otra petición: "greeting" o "thanks"; null si hay algo más. */
+function courtesyKind(input: string): "greeting" | "thanks" | null {
+  const raw = input.replace(/[,.;]/g, " ").replace(/\s+/g, " ").trim();
+  const rest = raw.replace(COURTESY, " ").replace(/[ ,.;]/g, "");
+  if (rest) return null;
+  return new RegExp(`(^| )(${GREETING_WORDS})( |$)`).test(raw) ? "greeting" : new RegExp(`(^| )(${THANKS_WORDS})( |$)`).test(raw) ? "thanks" : null;
+}
+
 /* ---------- Construcción de la propuesta ---------- */
 
 function layoutOf(d: KitchenDesign): AiLayout {
   return { runs: d.runs, uppers: d.uppers, island: d.island, lighting: d.lighting, notes: d.notes } as AiLayout;
 }
 
-const text = (reply: string): RefineProposal => ({ kind: "text", reply, usage: emptyUsage() });
+const text = (reply: string, topic: AnswerTopic = "cocina"): RefineProposal => ({ kind: "answer", topic, reply, usage: emptyUsage() });
 
 const HELP =
   "Puedo ajustar los acabados (frentes, encimera, suelo, azulejo, tiradores y estilo de puerta), los electrodomésticos (horno, placa, campana, lavavajillas, microondas, nevera, fregadero) y la distribución (lineal, en L, en U, en paralelo, con isla o con península). Por ejemplo: «encimera negra» o «pon una isla».";
@@ -248,7 +272,11 @@ const HELP =
 /** Interpreta la petición y devuelve la propuesta que daría la IA (diseño completo + respuesta, o solo texto). */
 export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineProposal {
   const raw = normalize(ctx.message);
+  const courtesy = courtesyKind(raw);
+  if (courtesy) return text(courtesy === "greeting" ? MESSAGES.greeting : MESSAGES.thanks);
+  if (OFF_TOPIC.test(raw)) return text("", "fuera_de_tema");
   if (TECH_QUESTION.test(raw)) return text(NOVA_FALLBACK_REPLY);
+  if (!KITCHEN_VOCAB.test(raw)) return text("", "fuera_de_tema");
 
   const clauses = raw.split(/[,.;]| y | pero | ademas | tambien | e /).map((c) => c.trim()).filter(Boolean);
   const materials: Materials = { ...req.materials };
@@ -283,7 +311,7 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
     if (layout !== undefined) return text(`Tu cocina ya es ${LAYOUT_NAME[layout]}. ¿Quieres ajustar algo más?`);
     if (recognized) return text("Eso ya lo tienes así en tu diseño. ¿Quieres ajustar algo más?");
     if (ROOM_CHANGE.test(raw)) {
-      return text("Las medidas de la cocina, los huecos y las tomas no los puedo cambiar desde aquí: usa «Editar datos» y te preparo un diseño nuevo. Mientras tanto, puedo ajustar acabados, electrodomésticos y distribución.");
+      return text("", "cambio_estancia");
     }
     return text(`Todavía no sé hacer ese ajuste. ${HELP}`);
   }

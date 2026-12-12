@@ -5,18 +5,21 @@ import "./styles/base.css";
 import "./styles/landing.css";
 import "./styles/wizard.css";
 import "./styles/workspace.css";
+import "./styles/floorplan.css";
+import "./styles/chat.css";
 
 import { brand } from "../config/brand";
-import type { KitchenDesign, Materials } from "../schema/design";
+import type { KitchenDesign } from "../schema/design";
 import type { DesignRequest } from "../schema/request";
-import { ApiError, fetchQuota, requestDesign, type Quota } from "./api";
+import { ApiError, fetchQuota, requestDesign, type Quota, type QuotaInfo } from "./api";
+import type { ChatMessage } from "./components/chat";
 import { h, prefersReducedMotion, qs } from "./dom";
 import { layoutPhrase } from "./components/labels";
 import { createProgressDialog } from "./components/progress";
 import { toast } from "./components/toast";
 import { createWizard } from "./components/wizard";
-import { createWorkspace, type Workspace } from "./components/workspace";
-import { loadDesign, loadRequest, saveDesign, saveRequest } from "./state";
+import { createWorkspace, type ShowMode, type Workspace } from "./components/workspace";
+import { loadChat, loadDesign, loadRequest, saveChat, saveDesign, saveRequest } from "./state";
 
 const landing = qs("[data-landing]");
 const workspaceRoot = qs("[data-workspace]");
@@ -26,7 +29,15 @@ const savedBanner = qs("[data-saved-banner]");
 const baseTitle = document.title;
 
 let currentDesign: KitchenDesign | null = loadDesign();
-let quota: Quota | null = null;
+let quota: QuotaInfo | null = null;
+/** Mensajes del chat con Nova, ligados al diseño mostrado (`cocina:chat:v1`). */
+let chatMessages: ChatMessage[] = [];
+{
+  const saved = loadChat();
+  if (currentDesign && saved && saved.designId === currentDesign.id) chatMessages = saved.messages;
+}
+/** Petición del formulario con los cambios hechos desde el espacio de trabajo, aún sin volcar al asistente. */
+let pendingRequest: DesignRequest | null = null;
 let workspace: Workspace | null = null;
 let controller: AbortController | null = null;
 
@@ -79,9 +90,17 @@ const wizard = createWizard(qs("[data-wizard]"), {
 
 const progress = createProgressDialog(() => controller?.abort());
 
-async function generate(req: DesignRequest) {
+/** Fusiona el cupo de diseños que devuelve /api/design con el resto de cupos. */
+function mergeQuota(q: Quota): QuotaInfo {
+  return { ...(quota ?? { refine: q, variants: q }), ...q };
+}
+
+async function generate(req: DesignRequest, regenerate = false) {
   if (controller) return;
   controller = new AbortController();
+  // «Otra propuesta» parte de la petición ya sincronizada con los cambios de Nova y de los acabados.
+  if (regenerate) wizard.setRequest(req);
+  pendingRequest = null;
   saveRequest(req);
   wizard.setBusy(true);
   progress.open();
@@ -89,9 +108,11 @@ async function generate(req: DesignRequest) {
     const result = await requestDesign(req, { signal: controller.signal, onProgress: (step) => progress.step(step) });
     progress.step("viewer");
     currentDesign = result.design;
-    quota = result.quota;
+    quota = (await fetchQuota()) ?? mergeQuota(result.quota);
     saveDesign(result.design);
-    await showWorkspace(true);
+    if (!regenerate) chatMessages = [];
+    saveChat({ designId: result.design.id, messages: chatMessages });
+    await showWorkspace(true, regenerate ? "regenerate" : "new");
     toast(`${brand.assistant.name} ha terminado tu cocina ${layoutPhrase(result.design.brief.layout)}.`, "success");
   } catch (err) {
     if (controller.signal.aborted) {
@@ -118,24 +139,42 @@ function ensureWorkspace() {
     onEdit: () => {
       location.hash = "#disenar";
     },
-    onRegenerate: () => void generate(wizard.getRequest()),
-    onMaterialsChange: (m: Materials) => {
-      if (!currentDesign) return;
-      currentDesign = { ...currentDesign, materials: m };
-      saveDesign(currentDesign);
-      const req = wizard.getRequest();
-      req.materials = m;
-      saveRequest(req);
-      pendingMaterials = m;
+    onRegenerate: () => void generate(formRequest(), true),
+    onDesignChange: (design) => {
+      currentDesign = design;
+      saveDesign(design);
+      saveChat({ designId: design.id, messages: chatMessages });
+      syncRequest(design);
+    },
+    onChatChange: (messages) => {
+      chatMessages = messages;
+      saveChat({ designId: currentDesign?.id, messages });
+    },
+    onQuotaChange: (q) => {
+      quota = q;
     },
     announce,
   });
+  if (chatMessages.length) workspace.restoreChat(chatMessages);
   return workspace;
 }
 
-let pendingMaterials: Materials | null = null;
+const formRequest = (): DesignRequest => pendingRequest ?? wizard.getRequest();
 
-async function showWorkspace(push: boolean) {
+/** Si Nova o los acabados cambian distribución, electrodomésticos o materiales, «Editar datos» debe reflejarlo. */
+function syncRequest(design: KitchenDesign) {
+  const req = formRequest();
+  const next: DesignRequest = {
+    ...req,
+    brief: { ...req.brief, layout: design.brief.layout, appliances: structuredClone(design.brief.appliances) },
+    materials: { ...design.materials },
+  };
+  if (JSON.stringify(next) === JSON.stringify(req)) return;
+  saveRequest(next);
+  pendingRequest = next;
+}
+
+async function showWorkspace(push: boolean, mode: ShowMode = "restore") {
   if (!currentDesign) return;
   const ws = ensureWorkspace();
   landing.hidden = true;
@@ -145,14 +184,14 @@ async function showWorkspace(push: boolean) {
   if (push && location.hash !== "#resultado") history.pushState({ view: "resultado" }, "", "#resultado");
   window.scrollTo({ top: 0 });
   quota ??= await fetchQuota();
-  await ws.show(currentDesign, quota);
+  await ws.show(currentDesign, quota, mode);
   ws.focusTitle();
 }
 
 function showLanding(targetHash?: string) {
-  if (pendingMaterials) {
-    wizard.setRequest({ ...wizard.getRequest(), materials: pendingMaterials });
-    pendingMaterials = null;
+  if (pendingRequest) {
+    wizard.setRequest(pendingRequest);
+    pendingRequest = null;
   }
   const wasWorkspace = !workspaceRoot.hidden;
   workspaceRoot.hidden = true;

@@ -24,6 +24,15 @@ export const ICONS = {
   close: s('<path d="M6 6l12 12M18 6L6 18"/>'),
   water: s('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
   fan: s('<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 2 3-1 5M14 12c4 0 7 1 7 4 0 2-3 2-5-1M12 14c0 4-1 7-4 7-2 0-2-3 1-5M10 12c-4 0-7-1-7-4 0-2 3-2 5 1"/>'),
+  undo: s('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
+  redo: s('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
+  send: s('<path d="M4 12l16-8-6 16-3-7z"/><path d="M11 13l9-9"/>'),
+  stop: s('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
+  layers: s('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
+  printer: s('<path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>'),
+  plan: s('<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 10h8M11.5 10V3.5M11.5 14v6.5M16 14h4.5"/>'),
+  chat: s('<path d="M4 5h16v11H9l-5 4z"/>'),
+  more: s('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
 } as const;
 
 /** Pictogramas en planta de cada distribución (64×64). */

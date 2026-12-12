@@ -244,7 +244,10 @@ export function createApp({ config, model, quota = new QuotaStore(), staticDir }
         costUsd: costOf(outcome.usage),
         ms: Date.now() - started,
       });
-      send({ type: "result", design: outcome.design, reply: outcome.reply, changed: outcome.changed, quota: q.remaining() });
+            // Las respuestas de texto (también las de fuera de tema) consumen una unidad de refine a propósito:
+      // es disuasorio frente a quien intente usar el chat como asistente general. Solo se reembolsa si hay error.
+      if (outcome.offTopic) log("info", "refine_off_topic", { session: sid.slice(0, 8) });
+send({ type: "result", design: outcome.design, reply: outcome.reply, changed: outcome.changed, quota: q.remaining() });
     } catch (err) {
       if (controller.signal.aborted) {
         log("info", "refine_aborted", { session: sid.slice(0, 8) });

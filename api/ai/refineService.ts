@@ -4,10 +4,11 @@ import type { ChatTurn } from "../../schema/refine";
 import type { DesignRequest } from "../../schema/request";
 import { normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
 import { MESSAGES } from "../messages";
-import { containsForbidden, sanitizeList, sanitizeText } from "../sanitize";
+import { clipText, containsForbidden, sanitizeNotes, sanitizeText } from "../sanitize";
 import { DesignFailure, type ProgressStep } from "./designService";
 import { AiRefineSchema, assembleDesign } from "./layout";
 import { addUsage, emptyUsage, type LayoutModel, type TokenUsage } from "./model";
+import type { AnswerTopic } from "./toolSchema";
 import { NOVA_FALLBACK_REPLY } from "./prompt";
 
 export interface RefineOutcome {
@@ -20,16 +21,27 @@ export interface RefineOutcome {
   failures: string[];
   errors: number;
   warnings: number;
+  /** La petición se rechazó por ser ajena a la cocina (solo para registros). */
+  offTopic: boolean;
 }
 
 /** Partes del diseño que puede cambiar un ajuste (sirve para saber si hubo cambios reales). */
 const signature = (d: KitchenDesign) =>
   JSON.stringify([d.runs, d.uppers, d.island, d.lighting, d.brief.layout, d.brief.appliances, d.materials]);
 
-/** Texto para el cliente: siempre filtrado; si queda vacío o delata tecnología interna, el respaldo. */
+export const REPLY_MAX = 400;
+
+/** Texto del modelo para el cliente: filtrado y recortado a 400; si queda vacío o delata tecnología interna, el respaldo. */
 export function safeReply(reply: string): string {
-  const clean = sanitizeText(reply, 600);
+  const clean = clipText(sanitizeText(reply, 4000), REPLY_MAX);
   return !clean || containsForbidden(clean) ? NOVA_FALLBACK_REPLY : clean;
+}
+
+/** El servidor decide qué texto ve el cliente según el tema: el texto del modelo solo llega en «cocina». */
+export function replyForTopic(topic: AnswerTopic, modelReply: string): string {
+  if (topic === "fuera_de_tema") return MESSAGES.offTopic;
+  if (topic === "cambio_estancia") return MESSAGES.roomChange;
+  return safeReply(modelReply);
 }
 
 /**
@@ -47,8 +59,8 @@ export async function runRefine(
   const usage = emptyUsage();
   const failures: string[] = [];
   const original = ctx.design;
-  const base = { usage, failures, errors: validateDesign(original).errors.length, warnings: 0 };
-  const unchanged = (reply: string, attempts: number): RefineOutcome => ({ ...base, design: original, reply: safeReply(reply), changed: false, attempts });
+  const base = { usage, failures, errors: validateDesign(original).errors.length, warnings: 0, offTopic: false };
+  const unchanged = (reply: string, attempts: number): RefineOutcome => ({ ...base, design: original, reply, changed: false, attempts });
 
   if (!model.openRefine) throw new DesignFailure("model-without-refine", usage, 0);
 
@@ -65,14 +77,14 @@ export async function runRefine(
     const proposal = await session.propose();
     addUsage(usage, proposal.usage);
 
-    if (proposal.kind === "text") {
+    if (proposal.kind === "answer") {
       progress("done", attempt);
-      return unchanged(proposal.reply, attempt + 1);
+      return { ...unchanged(replyForTopic(proposal.topic, proposal.reply), attempt + 1), offTopic: proposal.topic === "fuera_de_tema" };
     }
     if (proposal.kind === "none") {
       failures.push(proposal.failure);
       if (proposal.failure === "refusal") break;
-      session.reject(["No has llamado a update_kitchen_layout ni has respondido con texto."]);
+      session.reject(["No has llamado a update_kitchen_layout ni a answer_client."]);
       continue;
     }
 
@@ -102,10 +114,7 @@ export async function runRefine(
   if (best.report.errors.length > 0) return { ...unchanged(MESSAGES.refineNoChange, attempts), errors: best.report.errors.length };
 
   const design = best.design;
-  design.notes = {
-    summary: sanitizeText(design.notes.summary) || "Hemos ajustado el diseño a tu petición.",
-    warnings: sanitizeList(design.notes.warnings),
-  };
+  design.notes = sanitizeNotes(design.notes, "Hemos ajustado el diseño a tu petición.");
   design.issues = best.report.issues;
   return {
     ...base,

@@ -21,6 +21,26 @@ export function sanitizeList(items: string[], max = 8, maxLength = 300): string[
     .slice(0, max);
 }
 
+/** Recorta a `max` caracteres cortando en el último espacio y añadiendo «…» (máx. max + 1 caracteres). */
+export function clipText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.5 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+export const NOTES_SUMMARY_MAX = 600;
+export const NOTES_WARNING_MAX = 200;
+export const NOTES_WARNINGS_COUNT = 6;
+
+/** Notas del diseño que llegan al cliente (diseño, ajustes y variantes): una sola vía de saneado y límites. */
+export function sanitizeNotes(notes: { summary: string; warnings: string[] }, fallbackSummary: string) {
+  return {
+    summary: clipText(sanitizeText(notes.summary, 5000), NOTES_SUMMARY_MAX) || fallbackSummary,
+    warnings: sanitizeList(notes.warnings, NOTES_WARNINGS_COUNT, 5000).map((w) => clipText(w, NOTES_WARNING_MAX)),
+  };
+}
+
 export function containsForbidden(text: string): boolean {
   return FORBIDDEN.test(text);
 }

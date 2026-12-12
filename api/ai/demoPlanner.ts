@@ -148,6 +148,8 @@ interface Choice {
   /** Columna despensa extra (solo en la variante de almacenaje). */
   pantry?: [number, "start" | "end"] | null;
   dwLeft: boolean;
+  /** Altos también en huecos de 20-29 cm (variante de almacenaje). */
+  dense?: boolean;
 }
 
 export type PlanVariant = "equilibrada" | "almacenaje" | "encimera";
@@ -162,7 +164,7 @@ interface Candidate {
 }
 
 /** Genera todas las combinaciones (placa, nevera, columna, despensa y lados) ya normalizadas y validadas. */
-function* candidates(req: DesignRequest, plans: RunPlan[], withPantry: boolean): Generator<Candidate> {
+function* candidates(req: DesignRequest, plans: RunPlan[], withPantry: boolean, dense = false): Generator<Candidate> {
   const a = req.brief.appliances;
   const hobWidth = a.hob === "gas" ? 90 : 80;
   const hobHosts = plans.map((_, i) => i).filter((i) => plans[i]!.seg.end - plans[i]!.seg.start >= hobWidth + 2 * ERGONOMICS.hobCornerMin + 20);
@@ -183,7 +185,7 @@ function* candidates(req: DesignRequest, plans: RunPlan[], withPantry: boolean):
         for (const pantry of pantries) {
           for (const dwLeft of [true, false]) {
             for (const hobSide of ["left", "right"] as const) {
-              const layout = buildLayout(req, plans, { hob, hobSide, fridge, column, pantry, dwLeft });
+              const layout = buildLayout(req, plans, { hob, hobSide, fridge, column, pantry, dwLeft, dense });
               const design = normalizeDesign(assembleDesign(req, layout, "plan", "-"));
               yield { layout, design, report: validateDesign(design) };
             }
@@ -239,35 +241,72 @@ function freeWorktop(d: KitchenDesign): number {
   return best;
 }
 
-/** Con "encimera libre" se quitan los altos de los tramos secundarios (si sigue siendo válido). */
-function withFewerUppers(req: DesignRequest, c: Candidate): Candidate {
-  const primary = c.layout.runs[0]?.wall;
-  const uppers = c.layout.uppers.filter((u) => u.type !== "wall-doors" || u.wall === primary);
-  if (uppers.length === c.layout.uppers.length) return c;
-  const layout: AiLayout = { ...c.layout, uppers, lighting: { ...c.layout.lighting, underCabinetLed: uppers.some((u) => u.type === "wall-doors") } };
+const shapeOf = (l: AiLayout) => JSON.stringify([l.runs, l.uppers, l.island]);
+
+function evaluate(req: DesignRequest, layout: AiLayout): Candidate {
   const design = normalizeDesign(assembleDesign(req, layout, "plan", "-"));
-  const report = validateDesign(design);
-  return report.errors.length === 0 ? { layout, design, report } : c;
+  return { layout, design, report: validateDesign(design) };
 }
 
+const withLed = (l: AiLayout): AiLayout => ({ ...l, lighting: { ...l.lighting, underCabinetLed: l.uppers.some((u) => u.type === "wall-doors") } });
+
+/** Almacenaje: cajoneros en lugar de puertas (cajones al máximo) en los bajos de uso libre. */
+function moreDrawers(l: AiLayout): AiLayout {
+  const conv = (m: AiModule): AiModule => {
+    if (m.type === "base-drawers") return { ...m, drawers: 4, doors: 0 };
+    if (m.type === "base-doors" && m.width >= 40 && m.width <= 90) return { ...m, type: "base-drawers", drawers: 4, doors: 0 };
+    return m;
+  };
+  return { ...l, runs: l.runs.map((r) => ({ ...r, modules: r.modules.map(conv) })), island: l.island ? { ...l.island, modules: l.island.modules.map(conv) } : null };
+}
+
+/** Encimera: menos altos. "remove" quita todos los de puertas; "open" los sustituye por estantes abiertos; "secondary" solo quita los de los tramos secundarios. */
+function fewerUppers(l: AiLayout, mode: "remove" | "open" | "secondary"): AiLayout {
+  const primary = l.runs[0]?.wall;
+  const uppers = l.uppers.flatMap((u): AiLayout["uppers"] => {
+    if (u.type !== "wall-doors") return [u];
+    if (mode === "secondary") return u.wall === primary ? [u] : [];
+    if (mode === "remove") return [];
+    return [{ ...u, type: "wall-open", doors: 0 }];
+  });
+  return withLed({ ...l, uppers });
+}
+
+/**
+ * Variantes del demo: parte de las mejores combinaciones válidas según el criterio y les aplica cambios visibles
+ * (cajones y altos extra / menos altos y encimera continua). Siempre intenta que difiera de la equilibrada.
+ */
 function planVariant(req: DesignRequest, plans: RunPlan[], variant: "almacenaje" | "encimera"): AiLayout {
   const balanced = planKitchen(req);
-  let valid = [...candidates(req, plans, variant === "almacenaje")].filter((c) => c.report.errors.length === 0);
+  const storage = variant === "almacenaje";
+  const ok = (c: Candidate) => c.report.errors.length === 0;
+  // Almacenaje: primero con altos también en huecos pequeños; si no valida, sin ellos.
+  const valid = [...(storage ? [...candidates(req, plans, true, true)].filter(ok) : []), ...[...candidates(req, plans, storage)].filter(ok)];
   if (!valid.length) return balanced;
-  if (variant === "encimera") valid = valid.map((c) => withFewerUppers(req, c));
-  const metric = variant === "almacenaje" ? storageScore : (d: KitchenDesign) => freeWorktop(d) - d.uppers.filter((u) => u.type === "wall-doors").length;
-  let best = valid[0]!;
-  for (const c of valid) {
-    const diff = metric(c.design) - metric(best.design);
-    if (diff > 0.01 || (Math.abs(diff) <= 0.01 && c.report.score < best.report.score)) best = c;
+  const metric = storage ? storageScore : (d: KitchenDesign) => freeWorktop(d) - d.uppers.filter((u) => u.type === "wall-doors").length;
+  const ranked = valid.sort((x, y) => metric(y.design) - metric(x.design) || x.report.score - y.report.score);
+
+  const mutations: ((l: AiLayout) => AiLayout)[] = storage
+    ? [moreDrawers, (l) => l]
+    : [(l) => fewerUppers(l, "remove"), (l) => fewerUppers(l, "open"), (l) => fewerUppers(l, "secondary"), (l) => l];
+  const target = shapeOf(balanced);
+
+  // Primero la mejor combinación con el cambio más fuerte; si no difiere o no valida, el siguiente intento.
+  for (const mutate of mutations) {
+    for (const c of ranked.slice(0, 40)) {
+      const next = mutate === mutations[mutations.length - 1] ? c : evaluate(req, mutate(c.layout));
+      if (next.report.errors.length > 0 || shapeOf(next.layout) === target) continue;
+      const note = storage
+        ? " Esta variante prioriza el almacenaje: más columnas, muebles altos y cajones."
+        : " Esta variante deja la mayor zona de trabajo continua de encimera, con menos muebles altos.";
+      return { ...next.layout, notes: { ...next.layout.notes, summary: next.layout.notes.summary + note } };
+    }
   }
-  const same = JSON.stringify(best.layout.runs) === JSON.stringify(balanced.runs) && JSON.stringify(best.layout.uppers) === JSON.stringify(balanced.uppers);
-  const note = same
-    ? " Con tus medidas no hay otra opción válida distinta para este criterio, así que esta variante coincide con la equilibrada."
-    : variant === "almacenaje"
-      ? " Esta variante prioriza el almacenaje: más columnas, muebles altos y cajones."
-      : " Esta variante deja la mayor zona de trabajo continua de encimera, con menos muebles altos.";
-  return { ...best.layout, notes: { ...best.layout.notes, summary: best.layout.notes.summary + note } };
+  const best = ranked[0]!;
+  return {
+    ...best.layout,
+    notes: { ...best.layout.notes, summary: best.layout.notes.summary + " Con tus medidas no hay otra opción válida distinta para este criterio, así que esta variante coincide con la equilibrada." },
+  };
 }
 
 function buildLayout(req: DesignRequest, basePlansList: RunPlan[], choice: Choice): AiLayout {
@@ -299,7 +338,7 @@ function buildLayout(req: DesignRequest, basePlansList: RunPlan[], choice: Choic
 
   let island: AiLayout["island"] = null;
   if (brief.layout === "isla" || brief.layout === "peninsula") island = planIsland(req, plans[0]!, runs[0]!, choice.hob === -1);
-  const uppers = planUppers(req, runs);
+  const uppers = planUppers(req, runs, choice.dense);
 
   const area = (room.length * room.width) / 10000;
   const lighting = {
@@ -570,7 +609,7 @@ function wallPoint(room: DesignRequest["room"], wall: WallId, along: number, acr
   }
 }
 
-function planUppers(req: DesignRequest, runs: AiLayout["runs"]): AiLayout["uppers"] {
+function planUppers(req: DesignRequest, runs: AiLayout["runs"], dense = false): AiLayout["uppers"] {
   const { room, standards: s, brief } = req;
   const uppers: AiLayout["uppers"] = [];
   const u0 = upperBottom(s);
@@ -613,8 +652,8 @@ function planUppers(req: DesignRequest, runs: AiLayout["runs"]): AiLayout["upper
 
     for (const seg of free) {
       const len = seg.end - seg.start;
-      if (len < 30) continue;
-      const fill = fillWidths(len, [30, 40, 45, 60, 80, 90], () => true);
+      if (len < (dense ? 20 : 30)) continue;
+      const fill = fillWidths(len, dense ? [20, 25, 30, 40, 45, 60, 80, 90] : [30, 40, 45, 60, 80, 90], () => true);
       // Alineados con el lado de la columna/campana más cercano: arrancan pegados al inicio del hueco.
       let x = seg.start;
       for (const wv of fill.widths) {

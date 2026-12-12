@@ -104,6 +104,8 @@ El repositorio ya trae la configuración:
 
 ## 6. Estado actual
 
+**Fase 2 terminada:** chat «Ajustar con Nova» (`/api/refine`, solo diseño de cocinas, respuestas siempre mediante herramientas y decididas por el servidor), tres variantes (`/api/variants`) con miniaturas, planta acotada (`ui/components/floorPlan.ts`) imprimible y en SVG, deshacer y rehacer, y persistencia del chat. Más de 100 tests.
+
 **Fase 1 terminada:** landing, asistente por pasos con validación y plano en vivo, `/api/design` con progreso, IA en el servidor con corrección automática, modo demostración, visor 3D completo, marca blanca con control en el build, 48 tests, Dockerfile y README.
 
 **Pendiente de comprobar:**
@@ -122,18 +124,9 @@ El repositorio ya trae la configuración:
 
 ## 7. Hoja de ruta: encargos listos para dar a Opus
 
-### Fase 2: chat de ajustes, variantes y planta acotada
+### Siguiente: editor manual de muebles (sin IA)
 
-1. **Chat de ajustes (`POST /api/refine`)**
-   - Panel de chat con Nova en el espacio de trabajo, con límite de caracteres (`LIMIT_CHAT_MAX_CHARS`) y contador.
-   - El servidor recibe el diseño actual y el mensaje, la IA devuelve un diseño corregido con la misma herramienta, y se valida y corrige igual que en `/api/design`.
-   - Respuestas de Nova filtradas con `api/sanitize.ts`. Si preguntan por la tecnología, Nova responde que es la asistente con IA de la marca.
-   - Historial de versiones con «deshacer».
-2. **Tres variantes (`POST /api/variants`)**
-   - Tres propuestas distintas (por ejemplo, otra distribución u otro reparto de módulos), mostradas como tarjetas con miniatura para elegir.
-   - Cuentan como un solo diseño en la cuota, o según decidas.
-3. **Planta acotada 2D**
-   - Vista en SVG con cotas por tramo y por módulo, huecos, tomas y pasillos. Debe poder imprimirse.
+Encargo para Opus: «Implementa el editor manual sobre la planta acotada: seleccionar un mueble (clic, toque o teclado), arrastrarlo a lo largo de su tramo para reordenar, cambiar su tipo y su ancho entre las medidas estándar, añadir y quitar módulos y altos, con el relleno del tramo ajustado solo. Ejecuta `validation/` en el navegador para avisar en vivo de las reglas, integra todo en deshacer y rehacer, sincroniza la vista 3D (y la selección desde el 3D) y guarda el diseño. Sin llamadas a la IA. Reparte entre agentes programador y lanza qa al terminar.»
 
 ### Fase 3: PDF, despiece, presupuesto y contacto
 

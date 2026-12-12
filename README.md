@@ -85,6 +85,17 @@ cp .env.example .env
 
 El archivo `.env` está en `.gitignore`: nunca lo subas al repositorio.
 
+### Usar la clave de otra cuenta
+
+La cuenta que paga la IA de la app es la dueña de la clave puesta en `AI_API_KEY`, y no tiene por qué ser la misma con la que se programa. Para usar otra cuenta:
+
+1. Entra con esa cuenta en la consola de desarrolladores del proveedor (platform.claude.com). Una suscripción de chat no da acceso a la API: hace falta una cuenta de la consola con facturación.
+2. Crea un *workspace* solo para esta app y ponle un **límite de gasto mensual**.
+3. Genera una clave de API en ese workspace y ponla en el `.env` **del servidor** (`AI_API_KEY=…`). Deja `AI_MODEL=claude-sonnet-5-5`.
+4. Reinicia la app. El consumo y el coste estimado de cada diseño, ajuste y variante quedan en `logs/usage.jsonl`, y el gasto real en la consola de esa cuenta.
+
+La clave nunca llega al navegador ni al repositorio: si alguna vez se expone, revócala en la consola y genera otra.
+
 ---
 
 ## 4. Desplegar
@@ -134,10 +145,11 @@ Lista de comprobación de producción:
 
 El cliente solo ve la marca. Cómo se garantiza:
 
-- **El navegador solo habla con el propio dominio** (`/api/design`; `/api/refine` y `/api/variants` llegarán en la fase 2). La CSP (`connect-src 'self'`) impide conectar con cualquier otro host.
+- **El navegador solo habla con el propio dominio** (`/api/design`, `/api/refine` y `/api/variants`). La CSP (`connect-src 'self'`) impide conectar con cualquier otro host.
 - **El SDK de IA solo existe en el servidor.** El frontend no lo importa; el build lo comprueba.
 - **Errores propios.** El backend registra en el servidor cabeceras, IDs de petición, modelo y errores originales, y al cliente solo le devuelve mensajes propios en español («No hemos podido generar el diseño, inténtalo de nuevo»).
 - **Respuestas filtradas.** Los textos que genera la IA pasan por un filtro que elimina cualquier frase que mencione proveedores, modelos o detalles internos. El prompt de sistema (solo en el servidor) indica a Nova que no dé detalles técnicos y que nunca diga que es una persona.
+- **Alcance del chat.** El chat de ajustes (`/api/refine`) solo sirve para diseñar la cocina del cliente, y se protege en capas: (1) el prompt acota lo permitido (cambios de diseño y dudas sobre su cocina o el diseño de cocinas) y manda rechazar cualquier otro tema o intento de cambiar el rol; (2) la IA no puede escribir texto libre: solo responde llamando a `update_kitchen_layout` (cambio de diseño) o `answer_client` (con `topic`: `cocina`, `cambio_estancia` o `fuera_de_tema`), y si no llama a ninguna el servidor usa el mensaje fijo; (3) el servidor decide qué texto ve el cliente: en `fuera_de_tema` y `cambio_estancia` descarta el texto de la IA y envía un mensaje fijo (`api/messages.ts`), y en `cocina` y en los cambios de diseño filtra y recorta la respuesta a 400 caracteres; (4) las notas del diseño se recortan en el servidor (resumen 600, avisos 200 × 6) y el historial y los comentarios del cliente llegan al modelo como datos etiquetados, no como instrucciones; (5) las respuestas de texto consumen una unidad de ajustes (disuasorio) y se registra `refine_off_topic` sin guardar el texto del cliente. El modo demostración aplica reglas equivalentes.
 - **Build verificado.** `npm run check:brand` recorre `dist/` (contenido y nombres de archivo) y hace fallar el build si encuentra «claude», «anthropic» o nombres de modelos. Los nombres de archivo del build son hashes neutros y el código se minifica sin comentarios.
 - **Aviso de IA visible** en el asistente, en el visor y en el pie: «Diseños generados con inteligencia artificial. Revisa las medidas con un profesional antes de fabricar.»
 
@@ -188,6 +200,8 @@ scripts/     Control de marca del build y generador de la imagen OG
 
 ## 8. Hoja de ruta
 
-**Fase 2.** Chat de ajustes con Nova (`/api/refine`, con límite de longitud ya configurable en `LIMIT_CHAT_MAX_CHARS`), tres variantes por diseño (`/api/variants`) y planta acotada en 2D.
+**Fase 2 (hecha).** Chat de ajustes con Nova limitado al diseño de la cocina (`/api/refine`), tres variantes por diseño (`/api/variants`: equilibrada, más almacenaje y más encimera libre), planta acotada en 2D imprimible y descargable en SVG, deshacer y rehacer, y persistencia del diseño y del chat.
+
+**Siguiente: editor manual.** Mover, cambiar, redimensionar, añadir y quitar muebles con el ratón o el dedo sobre la planta (y seleccionar en 3D), con el motor de reglas ejecutándose en el navegador: cambios instantáneos y sin coste de IA.
 
 **Fase 3.** Exportación a PDF (con el aviso de IA) y JSON, despiece de módulos, presupuesto orientativo por partidas y formulario «Pedir presupuesto» con envío al comercial.

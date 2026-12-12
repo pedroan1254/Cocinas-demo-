@@ -10,6 +10,7 @@ import {
   type KitchenDesign,
 } from "../../schema/design";
 import type { DesignRequest } from "../../schema/request";
+import { ANSWER_TOPICS } from "./toolSchema";
 
 /**
  * Lo que devuelve la IA (o el planificador de demostración): solo la
@@ -67,19 +68,28 @@ export const AiLayoutSchema = z.object({
     .nullable(),
   lighting: LightingSchema,
   notes: z.object({
-    summary: z.string().max(1200),
-    warnings: z.array(z.string().max(300)).max(12),
+    // Margen amplio: el servidor recorta (sanitizeNotes) en vez de rechazar el diseño entero.
+    summary: z.string().max(5000),
+    warnings: z.array(z.string().max(1000)).max(12),
   }),
 });
 export type AiLayout = z.infer<typeof AiLayoutSchema>;
 
 /** Salida de update_kitchen_layout: distribución nueva, respuesta y preferencias/acabados resultantes. */
 export const AiRefineSchema = AiLayoutSchema.extend({
-  reply: z.string().max(2000),
+  // El texto se recorta después en el servidor; aquí solo se acota para no arrastrar basura enorme.
+  reply: z.string().transform((s) => s.slice(0, 4000)),
   brief: z.object({ layout: LayoutTypeSchema, appliances: AppliancesSchema }),
   materials: MaterialsSchema,
 });
 export type AiRefine = z.infer<typeof AiRefineSchema>;
+
+/** Salida de answer_client. */
+export const AiAnswerSchema = z.object({
+  topic: z.enum(ANSWER_TOPICS),
+  reply: z.string().transform((s) => s.slice(0, 4000)),
+});
+export type AiAnswer = z.infer<typeof AiAnswerSchema>;
 
 const withDefaults = (m: AiModule) => ({ ...m, height: 0, appliance: null });
 

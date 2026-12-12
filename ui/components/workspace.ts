@@ -1,11 +1,18 @@
 import { brand } from "../../config/brand";
 import { COUNTERTOPS, DOOR_STYLES, FLOORS, FRONT_FINISHES, HANDLES, TILES, findFinish } from "../../config/catalog";
-import { isTall, type BaseModule, type KitchenDesign, type Materials, type WallId } from "../../schema/design";
-import type { Quota } from "../api";
+import type { BaseModule, KitchenDesign, Materials, WallId } from "../../schema/design";
+import floorplanCss from "../styles/floorplan.css?inline";
+import { requestRefine, type QuotaInfo, type RefineResult } from "../api";
 import { formatNumber, h, prefersReducedMotion, svgIcon } from "../dom";
 import { ICONS } from "../icons";
+import { createChat, type ChatMessage } from "./chat";
 import { segmented, setRadioValue, swatchGroup } from "./fields";
+import { floorPlanElement, floorPlanLegend, floorPlanSvg } from "./floorPlan";
+import { createHistory } from "./history";
 import { layoutName, layoutPhrase } from "./labels";
+import { designStats } from "./stats";
+import { toast } from "./toast";
+import { createVariantsDialog } from "./variants";
 import type { KitchenViewer, ViewPreset } from "../../renderer/viewer";
 
 const MODULE_NAMES: Record<BaseModule["type"], string> = {
@@ -25,35 +32,69 @@ const MODULE_NAMES: Record<BaseModule["type"], string> = {
 
 const WALL_TITLES: Record<WallId, string> = { A: "Pared A · fondo", B: "Pared B · derecha", C: "Pared C · frente", D: "Pared D · izquierda" };
 
+export type DesignChangeSource = "refine" | "variant" | "undo" | "redo" | "materials";
+/** "new": diseño del formulario (reinicia deshacer y chat). "regenerate": otra propuesta (apila deshacer). "restore": volver a mostrar. */
+export type ShowMode = "new" | "regenerate" | "restore";
+
 export interface WorkspaceOptions {
   onEdit: () => void;
   onRegenerate: () => void;
-  onMaterialsChange: (m: Materials) => void;
+  /** Cualquier cambio del diseño mostrado (ajuste, variante, deshacer, rehacer, acabados). */
+  onDesignChange: (design: KitchenDesign, source: DesignChangeSource) => void;
+  onChatChange: (messages: ChatMessage[]) => void;
+  onQuotaChange: (q: QuotaInfo) => void;
   announce: (msg: string) => void;
 }
 
 export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   let design: KitchenDesign | null = null;
+  let quota: QuotaInfo | null = null;
   let viewer: KitchenViewer | null = null;
   let viewerLoading: Promise<void> | null = null;
   let measureOn = false;
+  let mode: "3d" | "plan" = "3d";
+  /** Contador de cambios del diseño: permite saber si un «Deshacer» del chat sigue vigente. */
+  let rev = 0;
+  let chatBusy = false;
+  const history = createHistory<KitchenDesign>(10);
 
   /* ---------- Cabecera ---------- */
   // Con la landing oculta, este es el único h1 visible de la página.
   const title = h("h1", { id: "ws-title", class: "ws-bar__title", tabindex: -1 });
   const meta = h("p", { class: "ws-bar__meta" });
   const quotaEl = h("p", { class: "ws-quota" });
-  const regenBtn = h("button", { type: "button", class: "btn btn--soft btn--sm", onclick: () => opts.onRegenerate() }, svgIcon(ICONS.refresh), h("span", {}, "Otra propuesta"));
-  const pngBtn = h("button", { type: "button", class: "btn btn--soft btn--sm", onclick: () => downloadPng() }, svgIcon(ICONS.download), h("span", {}, "Imagen"));
+  const variantsNoteId = "ws-variants-note";
+  const variantsNote = h("p", { id: variantsNoteId, class: "ws-quota ws-quota--warn", hidden: true }, "Variantes de hoy agotadas");
+  const actionBtn = (icon: string, label: string, onclick: () => void, cls = "btn btn--soft btn--sm") =>
+    h("button", { type: "button", class: cls, onclick }, svgIcon(icon), h("span", { class: "ws-bar__label" }, label));
+  const undoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Deshacer", title: "Deshacer (Ctrl+Z)", disabled: true, onclick: () => undo() }, svgIcon(ICONS.undo), h("span", { class: "ws-bar__label" }, "Deshacer"));
+  const redoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Rehacer", title: "Rehacer (Ctrl+Mayús+Z)", disabled: true, onclick: () => redo() }, svgIcon(ICONS.redo), h("span", { class: "ws-bar__label" }, "Rehacer"));
+  const variantsBtn = h(
+    "button",
+    { type: "button", class: "btn btn--soft btn--sm", "aria-label": "Ver 3 variantes", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
+    svgIcon(ICONS.layers),
+    h("span", { class: "ws-bar__label ws-bar__long" }, "Ver 3 variantes"),
+    h("span", { class: "ws-bar__label ws-bar__short" }, "Variantes"),
+  );
+  const regenBtn = actionBtn(ICONS.refresh, "Otra propuesta", () => opts.onRegenerate());
+  const pngBtn = actionBtn(ICONS.download, "Imagen", () => downloadPng());
   const bar = h(
     "div",
     { class: "ws-bar" },
     h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__back", onclick: () => opts.onEdit() }, svgIcon(ICONS.edit), h("span", {}, "Editar datos")),
     h("div", { class: "ws-bar__heading" }, title, meta),
-    h("div", { class: "ws-bar__actions" }, quotaEl, regenBtn, pngBtn),
+    h(
+      "div",
+      { class: "ws-bar__actions" },
+      h("div", { class: "ws-bar__notes" }, quotaEl, variantsNote),
+      h("div", { class: "ws-bar__group", role: "group", "aria-label": "Deshacer y rehacer" }, undoBtn, redoBtn),
+      variantsBtn,
+      regenBtn,
+      pngBtn,
+    ),
   );
 
-  /* ---------- Visor ---------- */
+  /* ---------- Escenario: barra de vista, visor 3D y planta ---------- */
   const canvasHost = h("div", {
     class: "ws-canvas",
     tabindex: 0,
@@ -65,7 +106,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     "div",
     { class: "ws-fallback", hidden: true },
     h("p", { class: "ws-fallback__title" }, "Tu navegador no puede mostrar la vista 3D"),
-    h("p", {}, "Prueba con una versión reciente de Chrome, Safari, Firefox o Edge. Mientras tanto, tienes el resumen del diseño en el panel."),
+    h("p", {}, "Prueba con una versión reciente de Chrome, Safari, Firefox o Edge. Mientras tanto, tienes la planta acotada y el resumen del diseño."),
   );
   const measureStatus = h("p", { class: "ws-measure-status", role: "status", hidden: true });
 
@@ -85,11 +126,46 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     h("div", { class: "ws-toolbar__group" }, nightBtn, measureBtn, openBtn),
   );
   const hint = h("p", { class: "ws-hint" }, "Arrastra para girar · Toca puertas y cajones para abrirlos");
-  const stage = h("div", { class: "ws-stage" }, canvasHost, skeleton, fallback, measureStatus, hint, toolbar);
+  const view3d = h("div", { class: "ws-view ws-view--3d" }, canvasHost, skeleton, fallback, measureStatus, hint, toolbar);
+
+  // Planta acotada: el contenido se regenera con cada cambio de diseño.
+  const planSheet = h("div", { class: "ws-plan__sheet" });
+  const planScroll = h("div", { class: "ws-plan__scroll", tabindex: 0, role: "region", "aria-label": "Planta acotada. Si no cabe en pantalla, desplázala con el dedo o las flechas." }, planSheet);
+  const planLegend = h("details", { class: "ws-plan__legend" }, h("summary", {}, "Leyenda de la planta"), floorPlanLegend());
+  const view2d = h("div", { class: "ws-view ws-view--plan", hidden: true }, planScroll, planLegend);
+
+  const modeBtn = (value: "3d" | "plan", label: string, icon: string) => {
+    const b = h("button", { type: "button", class: "view-switch__btn", "aria-pressed": String(value === mode), onclick: () => setMode(value) }, svgIcon(icon), h("span", {}, label));
+    return b;
+  };
+  const mode3dBtn = modeBtn("3d", "3D", ICONS.cube);
+  const modePlanBtn = modeBtn("plan", "Planta acotada", ICONS.plan);
+  const planActions = h(
+    "div",
+    { class: "ws-stagebar__actions", hidden: true },
+    h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => printPlan() }, svgIcon(ICONS.printer), h("span", {}, "Imprimir planta")),
+    h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => downloadSvg() }, svgIcon(ICONS.download), h("span", {}, "Descargar SVG")),
+  );
+  const stagebar = h("div", { class: "ws-stagebar" }, h("div", { class: "view-switch", role: "group", "aria-label": "Vista del escenario" }, mode3dBtn, modePlanBtn), planActions);
+  const stage = h("div", { class: "ws-stage" }, stagebar, h("div", { class: "ws-stage__body" }, view3d, view2d));
 
   /* ---------- Panel lateral ---------- */
+  const chat = createChat({
+    send: (message, hist, o) => requestRefine(design!, message, hist, { signal: o.signal, onProgress: o.onProgress }),
+    onResult: (r) => applyRefine(r),
+    onUndo: () => undo(),
+    onEdit: () => opts.onEdit(),
+    onMessagesChange: (m) => opts.onChatChange(m),
+    onBusyChange: (b) => {
+      chatBusy = b;
+      updateControls();
+    },
+    announce: opts.announce,
+  });
+
   const tabs: { id: string; label: string; panel: HTMLElement; btn?: HTMLButtonElement }[] = [
     { id: "ws-tab-design", label: "Diseño", panel: h("div", { class: "ws-tabpanel" }) },
+    { id: "ws-tab-chat", label: `Ajustar con ${brand.assistant.name}`, panel: h("div", { class: "ws-tabpanel ws-tabpanel--chat" }, chat.el) },
     { id: "ws-tab-finishes", label: "Acabados", panel: h("div", { class: "ws-tabpanel" }) },
   ];
   const tablist = h("div", { class: "ws-tabs", role: "tablist", "aria-label": "Panel del diseño" });
@@ -100,16 +176,18 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       t.label,
     );
     t.btn.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+      if (!keys.includes(e.key)) return;
       e.preventDefault();
-      const j = (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      const j = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
       selectTab(j);
       tabs[j]!.btn!.focus();
     });
     t.panel.id = `${t.id}-panel`;
     t.panel.setAttribute("role", "tabpanel");
     t.panel.setAttribute("aria-labelledby", t.id);
-    t.panel.tabIndex = 0;
+    // El panel del chat ya contiene controles enfocables; los demás se desplazan con teclado.
+    if (!t.panel.classList.contains("ws-tabpanel--chat")) t.panel.tabIndex = 0;
     t.panel.hidden = i !== 0;
     tablist.append(t.btn);
   });
@@ -119,6 +197,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       t.btn!.tabIndex = k === i ? 0 : -1;
       t.panel.hidden = k !== i;
     });
+    if (i === 1) chat.scrollToEnd();
   }
   const panel = h("aside", { class: "ws-panel", "aria-label": "Detalles del diseño" }, tablist, ...tabs.map((t) => t.panel));
 
@@ -126,21 +205,36 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     h("div", { class: "ws-inner" }, bar, h("div", { class: "ws-main" }, stage, panel), h("p", { class: "ai-notice ai-notice--ws" }, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice)),
   );
 
+  const variantsDialog = createVariantsDialog({
+    getDesign: () => design,
+    onApply: (d) => {
+      variantsDialog.close();
+      if (design) history.push(design);
+      applyDesign(d, "variant");
+      toast("Variante aplicada", "success");
+      title.focus({ preventScroll: true });
+    },
+    onQuota: (q) => {
+      if (!quota) return;
+      quota = { ...quota, variants: q };
+      refreshQuota();
+      opts.onQuotaChange(quota);
+    },
+  });
+
   /* ---------- Contenido del panel ---------- */
   function renderDesignTab(d: KitchenDesign) {
     const warnings = [...new Set([...d.notes.warnings, ...d.issues.map((i) => i.message)])];
     const errorsCount = d.issues.filter((i) => i.severity === "error").length;
     const runs = d.runs;
-    const counterCm =
-      runs.reduce((acc, r) => acc + r.modules.filter((m) => !isTall(m.type)).reduce((a, m) => a + m.width, 0), 0) + (d.island?.length ?? 0);
-    const bases = [...runs.flatMap((r) => r.modules), ...(d.island?.modules ?? [])];
+    const st = designStats(d);
     const facts: [string, string][] = [
       ["Distribución", layoutName(d.brief.layout)],
       ["Estancia", `${d.room.length} × ${d.room.width} × ${d.room.height} cm`],
-      ["Encimera", `${formatNumber(counterCm / 100, 2)} m lineales`],
-      ["Muebles bajos", String(bases.filter((m) => !isTall(m.type) && m.type !== "filler").length)],
-      ["Columnas", String(bases.filter((m) => isTall(m.type)).length)],
-      ["Muebles altos", String(d.uppers.length)],
+      ["Encimera", `${formatNumber(st.counterCm / 100, 2)} m lineales`],
+      ["Muebles bajos", String(st.bases)],
+      ["Columnas", String(st.talls)],
+      ["Muebles altos", String(st.uppers)],
     ];
     if (d.island) facts.push([d.island.kind === "island" ? "Isla" : "Península", `${d.island.length} × ${d.island.depth} cm · ${d.island.stools} taburetes`]);
     facts.push(["Iluminación", lightingText(d)]);
@@ -204,10 +298,12 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   }
 
   let handleField: HTMLFieldSetElement | null = null;
+  let finishesLock: HTMLFieldSetElement;
+  let finishesNote: HTMLElement;
   function renderFinishesTab(d: KitchenDesign) {
     const m = d.materials;
     const update = (patch: Partial<Materials>) => {
-      if (!design) return;
+      if (!design || chatBusy) return;
       const next = { ...design.materials, ...patch };
       if (next.doorStyle === "gola") next.handle = "sin-tirador";
       else if (patch.doorStyle && next.handle === "sin-tirador") next.handle = "barra-negra";
@@ -217,7 +313,8 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
         handleField.disabled = next.doorStyle === "gola";
       }
       viewer?.setMaterials(next);
-      opts.onMaterialsChange(next);
+      renderHeading(design);
+      opts.onDesignChange(design, "materials");
     };
     handleField = segmented({
       legend: "Tirador",
@@ -238,8 +335,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       onChange: (v) => update({ doorStyle: v }),
     });
     doorField.classList.add("segmented--compact");
-    tabs[1]!.panel.replaceChildren(
-      h("p", { class: "panel-lead" }, "Los cambios se ven al instante y no gastan diseños."),
+    finishesLock = h(
+      "fieldset",
+      { class: "finishes-lock" },
       swatchGroup({ legend: "Frentes", name: "ws-front", path: "materials.front", value: m.front, options: FRONT_FINISHES, size: "sm", onChange: (v) => update({ front: v }) }),
       doorField,
       handleField,
@@ -247,6 +345,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       swatchGroup({ legend: "Suelo", name: "ws-floor", path: "materials.floor", value: m.floor, options: FLOORS, size: "sm", onChange: (v) => update({ floor: v }) }),
       swatchGroup({ legend: "Frente de azulejo", name: "ws-tile", path: "materials.tile", value: m.tile, options: TILES, size: "sm", onChange: (v) => update({ tile: v }) }),
     );
+    finishesNote = h("p", { class: "panel-lead finishes-note", role: "status", hidden: !chatBusy }, `Espera a que ${brand.assistant.name} termine.`);
+    finishesLock.disabled = chatBusy;
+    tabs[2]!.panel.replaceChildren(h("p", { class: "panel-lead" }, "Los cambios se ven al instante y no gastan diseños."), finishesNote, finishesLock);
   }
 
   /* ---------- Visor: carga diferida ---------- */
@@ -312,37 +413,224 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     a.remove();
   }
 
+  /* ---------- Diseño actual: título, planta, paneles y visor ---------- */
+  function renderHeading(d: KitchenDesign) {
+    title.textContent = `Tu cocina ${layoutPhrase(d.brief.layout)}`;
+    meta.textContent = `${d.room.length} × ${d.room.width} cm · ${findFinish(FRONT_FINISHES, d.materials.front).label} · ${findFinish(COUNTERTOPS, d.materials.countertop).label}`;
+  }
+
+  function renderPlan(d: KitchenDesign) {
+    planSheet.replaceChildren(floorPlanElement(d, { title: `Planta acotada de tu cocina ${layoutPhrase(d.brief.layout)}` }));
+  }
+
+  function renderAll(d: KitchenDesign) {
+    renderHeading(d);
+    renderPlan(d);
+    renderDesignTab(d);
+    renderFinishesTab(d);
+  }
+
+  let lastRoomKey = "";
+  /** Envía el diseño al visor. La cámara solo se reinicia si cambia la sala. */
+  async function syncViewer(d: KitchenDesign) {
+    skeleton.hidden = viewer != null;
+    fallback.hidden = true;
+    try {
+      await ensureViewer();
+      viewer!.setDesign(d);
+      const roomKey = JSON.stringify(d.room);
+      if (roomKey !== lastRoomKey) viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === "perspective")));
+      lastRoomKey = roomKey;
+      openBtn.setAttribute("aria-pressed", "false");
+      openBtn.querySelector(".tool__label")!.textContent = "Abrir todo";
+      if (measureOn) toggleMeasure(false);
+      toolbar.hidden = false;
+      pngBtn.disabled = false;
+    } catch {
+      fallback.hidden = false;
+      toolbar.hidden = true;
+      hint.hidden = true;
+      pngBtn.disabled = true;
+    } finally {
+      skeleton.hidden = true;
+    }
+  }
+
+  /** Aplica un diseño nuevo (ajuste, variante, deshacer o rehacer). Quien llama gestiona la pila. */
+  function applyDesign(next: KitchenDesign, source: DesignChangeSource) {
+    design = next;
+    rev++;
+    renderAll(next);
+    if (viewer) void syncViewer(next);
+    updateControls();
+    opts.onDesignChange(next, source);
+  }
+
+  function applyRefine(r: RefineResult): number {
+    if (quota) {
+      quota = { ...quota, refine: r.quota };
+      refreshQuota();
+      opts.onQuotaChange(quota);
+    }
+    // Sin cambios: no se apila deshacer ni se toca la escena.
+    if (r.changed) {
+      if (design) history.push(design);
+      applyDesign(r.design, "refine");
+    }
+    return rev;
+  }
+
+  /* ---------- Deshacer y rehacer ---------- */
+  function updateControls() {
+    if (finishesLock) {
+      finishesLock.disabled = chatBusy;
+      finishesNote.hidden = !chatBusy;
+    }
+    undoBtn.disabled = chatBusy || !history.canUndo;
+    redoBtn.disabled = chatBusy || !history.canRedo;
+    variantsBtn.disabled = chatBusy || (quota != null && quota.variants.remaining <= 0);
+    regenBtn.disabled = chatBusy || (quota != null && quota.remaining <= 0);
+    for (const b of [undoBtn, redoBtn]) {
+      if (b.disabled && document.activeElement === b) title.focus({ preventScroll: true });
+    }
+    chat.setUndoState(rev, history.canUndo && !chatBusy);
+  }
+
+  function undo() {
+    if (!design || chatBusy) return;
+    const prev = history.undo(design);
+    if (!prev) return;
+    applyDesign(prev, "undo");
+    opts.announce("Cambio deshecho");
+  }
+
+  function redo() {
+    if (!design || chatBusy) return;
+    const next = history.redo(design);
+    if (!next) return;
+    applyDesign(next, "redo");
+    opts.announce("Cambio rehecho");
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (root.hidden || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    if (key === "y" || e.shiftKey) redo();
+    else undo();
+  });
+
+  /* ---------- Cupos ---------- */
+  function refreshQuota() {
+    quotaEl.textContent = quota ? `${quota.remaining} de ${quota.limit} diseños hoy` : "";
+    const noVariants = quota != null && quota.variants.remaining <= 0;
+    variantsNote.hidden = !noVariants;
+    variantsBtn.title = noVariants ? "Has usado todas las variantes de hoy. Vuelve mañana." : "";
+    if (noVariants) variantsBtn.setAttribute("aria-describedby", variantsNoteId);
+    else variantsBtn.removeAttribute("aria-describedby");
+    chat.setQuota(quota ? quota.refine.remaining : null);
+    updateControls();
+  }
+
+  /* ---------- Vista: 3D o planta acotada ---------- */
+  function setMode(next: "3d" | "plan") {
+    if (next === mode) return;
+    mode = next;
+    const plan = next === "plan";
+    view3d.hidden = plan;
+    view2d.hidden = !plan;
+    planActions.hidden = !plan;
+    pngBtn.hidden = plan;
+    mode3dBtn.setAttribute("aria-pressed", String(!plan));
+    modePlanBtn.setAttribute("aria-pressed", String(plan));
+    if (plan) planScroll.scrollTo({ left: 0, top: 0 });
+    else requestAnimationFrame(() => viewer?.resize());
+    opts.announce(plan ? "Planta acotada" : "Vista 3D");
+  }
+
+  function printPlan() {
+    if (!design) return;
+    const d = design;
+    const date = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+    const host = h(
+      "div",
+      { class: "print-host" },
+      h(
+        "div",
+        { class: "fp-sheet" },
+        h(
+          "header",
+          { class: "print-head" },
+          h("p", { class: "print-head__brand" }, brand.productName),
+          h("h1", { class: "print-head__title" }, `Planta acotada · Cocina ${layoutPhrase(d.brief.layout)}`),
+          h("p", { class: "print-head__meta" }, `${d.room.length} × ${d.room.width} × ${d.room.height} cm · ${date}`),
+        ),
+        floorPlanElement(d, { title: `Planta acotada de tu cocina ${layoutPhrase(d.brief.layout)}` }),
+        floorPlanLegend(),
+        h("p", { class: "print-foot" }, brand.legal.aiNotice),
+      ),
+    );
+    const cleanup = () => {
+      host.remove();
+      document.body.classList.remove("is-printing-plan");
+    };
+    document.body.append(host);
+    document.body.classList.add("is-printing-plan");
+    window.addEventListener("afterprint", cleanup, { once: true });
+    try {
+      window.print();
+    } catch {
+      cleanup();
+    }
+  }
+
+  function downloadSvg() {
+    if (!design) return;
+    const raw = floorPlanSvg(design);
+    // Un SVG suelto no ve la hoja de estilos de la página: se incrusta.
+    const vb = /viewBox="([\d.\-]+) ([\d.\-]+) ([\d.\-]+) ([\d.\-]+)"/.exec(raw);
+    const w = 1400;
+    const hgt = vb ? Math.round((w * Number(vb[4])) / Number(vb[3])) : 1000;
+    const open = raw.indexOf(">") + 1;
+    const head = raw.slice(0, open).replace("<svg ", `<svg width="${w}" height="${hgt}" `);
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n${head}<style><![CDATA[${floorplanCss}]]></style>${raw.slice(open)}`;
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${brand.fileSlug}-planta-${design.brief.layout}-${design.room.length}x${design.room.width}.svg`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return {
-    async show(d: KitchenDesign, quota: Quota | null) {
-      design = d;
-      title.textContent = `Tu cocina ${layoutPhrase(d.brief.layout)}`;
-      meta.textContent = `${d.room.length} × ${d.room.width} cm · ${findFinish(FRONT_FINISHES, d.materials.front).label} · ${findFinish(COUNTERTOPS, d.materials.countertop).label}`;
-      this.setQuota(quota);
-      renderDesignTab(d);
-      renderFinishesTab(d);
-      skeleton.hidden = false;
-      fallback.hidden = true;
-      try {
-        await ensureViewer();
-        viewer!.setDesign(d);
-        viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === "perspective")));
-        openBtn.setAttribute("aria-pressed", "false");
-        openBtn.querySelector(".tool__label")!.textContent = "Abrir todo";
-        if (measureOn) toggleMeasure(false);
-        toolbar.hidden = false;
-        pngBtn.disabled = false;
-      } catch {
-        fallback.hidden = false;
-        toolbar.hidden = true;
-        hint.hidden = true;
-        pngBtn.disabled = true;
-      } finally {
-        skeleton.hidden = true;
+    async show(d: KitchenDesign, q: QuotaInfo | null, showMode: ShowMode = "restore") {
+      if (showMode === "new") {
+        history.clear();
+        chat.reset();
+      } else if (showMode === "regenerate" && design) {
+        history.push(design);
+      } else if (showMode === "restore" && design?.id !== d.id) {
+        history.clear();
       }
+      design = d;
+      rev++;
+      quota = q;
+      renderAll(d);
+      refreshQuota();
+      await syncViewer(d);
     },
-    setQuota(q: Quota | null) {
-      quotaEl.textContent = q ? `${q.remaining} de ${q.limit} diseños hoy` : "";
-      regenBtn.disabled = q != null && q.remaining <= 0;
+    setQuota(q: QuotaInfo | null) {
+      quota = q;
+      refreshQuota();
+    },
+    restoreChat(messages: ChatMessage[]) {
+      chat.restore(messages);
     },
     focusTitle() {
       title.focus({ preventScroll: true });
