@@ -673,6 +673,8 @@
   }
   html,
   body.is-printing-plan {
+    /* Sin esto, con «gráficos de fondo» activado los márgenes de la hoja salen del color del tema oscuro. */
+    color-scheme: light !important;
     background: #fff !important;
     background-image: none !important;
   }
@@ -689,5 +691,25 @@
   .print-host .fp-legend__list {
     font-size: 8pt;
     gap: 2mm 5mm;
+  }
+}
+
+/* ---------- Pantallas táctiles: objetivos de 44 px como mínimo ----------
+   (con .workspace delante para ganar a chat.css y editor.css, que se cargan después) */
+@media (pointer: coarse) {
+  .workspace .view-switch__btn,
+  .workspace .ws-tab,
+  .workspace .ws-plan__legend summary,
+  .workspace .ed-seg__btn,
+  .workspace .ed-status__chip,
+  .workspace .chip,
+  .workspace .btn--xs,
+  .workspace .link-btn {
+    min-height: var(--tap);
+  }
+  .workspace .link-btn {
+    min-width: var(--tap);
+    display: inline-flex;
+    align-items: center;
   }
 }

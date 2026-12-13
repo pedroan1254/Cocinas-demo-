@@ -46,7 +46,7 @@
   .site-header__inner {
     gap: 8px;
   }
-  .brand__name {
+  .site-header .brand__name {
     display: none;
   }
   .site-header__cta {
@@ -58,7 +58,7 @@
 }
 /* Tablet con sesión iniciada: nombre de la tienda + menú + CTA no caben con el nombre de marca. */
 @media (min-width: 860px) and (max-width: 1099px) {
-  .brand__name {
+  .site-header .brand__name {
     display: none;
   }
 }
@@ -142,6 +142,13 @@
   background: transparent;
   color: var(--c-ink-muted);
   cursor: pointer;
+}
+@media (pointer: coarse) {
+  .auth-reveal {
+    width: var(--tap);
+    height: var(--tap);
+    right: 2px;
+  }
 }
 .auth-reveal:hover {
   color: var(--c-ink);

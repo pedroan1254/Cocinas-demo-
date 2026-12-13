@@ -1508,7 +1508,7 @@ td > .badge {
   }
   .toasts {
     inset: auto 16px 16px;
-    width: auto;
+    width: calc(100vw - 32px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1529,4 +1529,37 @@ td > .badge {
 .btn--primary:hover:focus-visible,
 .seg__opt input:focus-visible + label {
   box-shadow: var(--focus);
+}
+
+/* Pantallas táctiles: objetivos de 44 px como mínimo. */
+@media (pointer: coarse) {
+  .btn,
+  .btn--sm,
+  .icon-btn,
+  .toast__close,
+  .details summary {
+    min-height: 44px;
+  }
+  .icon-btn,
+  .toast__close {
+    min-width: 44px;
+  }
+  .details summary {
+    display: flex;
+    align-items: center;
+  }
+  .input-action {
+    top: 0;
+    bottom: 0;
+    min-width: 44px;
+  }
+  .seg__opt label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .check label {
+    min-height: 44px;
+    align-content: center;
+  }
 }

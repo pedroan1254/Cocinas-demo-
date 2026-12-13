@@ -580,7 +580,7 @@ body.is-workspace .site-footer {
   margin-top: 0.1em;
 }
 
-/* Avisos: arriba a la derecha, bajo la cabecera, para no tapar la barra del visor (abajo) ni el chat.
+/* Avisos: toast.ts los coloca en un hueco libre (sin tapar botones ni campos); por defecto, arriba a la derecha.
    En móvil ocupan el ancho útil. Con popover pasan a la capa superior y se ven sobre un diálogo modal. */
 .toasts {
   position: fixed;
@@ -603,7 +603,7 @@ body.is-workspace .site-footer {
 @media (max-width: 640px) {
   .toasts {
     inset: calc(var(--header-h) + 8px) 12px auto 12px;
-    width: auto;
+    width: calc(100vw - 24px);
   }
 }
 .toast {
