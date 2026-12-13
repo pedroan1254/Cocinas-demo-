@@ -107,19 +107,19 @@
   transform: rotate(180deg);
 }
 .ed-status[data-state="ok"] {
-  --ed-chip-bg: #e6f0ea;
-  --ed-chip-fg: #1f4a3a;
-  --ed-chip-line: #9fc2b1;
+  --ed-chip-bg: var(--c-ok-soft);
+  --ed-chip-fg: var(--c-ok);
+  --ed-chip-line: color-mix(in srgb, var(--c-ok) 45%, transparent);
 }
 .ed-status[data-state="warn"] {
-  --ed-chip-bg: #fbf1dc;
-  --ed-chip-fg: #6b4300;
-  --ed-chip-line: #e2c27a;
+  --ed-chip-bg: var(--c-warn-soft);
+  --ed-chip-fg: var(--c-warn);
+  --ed-chip-line: color-mix(in srgb, var(--c-warn) 45%, transparent);
 }
 .ed-status[data-state="error"] {
-  --ed-chip-bg: #fbe6e1;
-  --ed-chip-fg: #8a2616;
-  --ed-chip-line: #e3a597;
+  --ed-chip-bg: var(--c-danger-soft);
+  --ed-chip-fg: var(--c-danger);
+  --ed-chip-line: color-mix(in srgb, var(--c-danger) 45%, transparent);
 }
 .ed-status__panel {
   position: absolute;
@@ -178,12 +178,12 @@ button.ed-issue:hover {
   text-transform: uppercase;
 }
 .ed-issue__badge--error {
-  background: #fbe6e1;
-  color: #8a2616;
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
 }
 .ed-issue__badge--warning {
-  background: #fbf1dc;
-  color: #6b4300;
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
 }
 
 /* ---------- Inspector ---------- */
@@ -307,12 +307,12 @@ button.ed-issue:hover {
   cursor: not-allowed;
 }
 .ed-btn--danger {
-  color: #8a2616;
-  border-color: #e3a597;
+  color: var(--c-danger);
+  border-color: color-mix(in srgb, var(--c-danger) 50%, transparent);
 }
 .ed-btn--danger:hover:not(:disabled) {
-  background: #fbe6e1;
-  border-color: #c4604b;
+  background: var(--c-danger-soft);
+  border-color: var(--c-danger);
 }
 .ed-width[aria-pressed="true"] {
   background: var(--c-accent);
@@ -354,8 +354,8 @@ button.ed-issue:hover {
 .ed-insp__msg.is-error {
   padding: 8px 12px;
   border-radius: 10px;
-  background: #fbe6e1;
-  color: #8a2616;
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
   animation: ed-pop 0.2s var(--ease-out);
 }
 .ed-insp__note {
@@ -513,7 +513,7 @@ button.ed-issue:hover {
     padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
     border-top: 0;
     border-radius: 20px 20px 0 0;
-    box-shadow: 0 -12px 40px -12px rgb(29 33 31 / 0.35);
+    box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.6);
   }
   .ed-insp::before {
     content: "";

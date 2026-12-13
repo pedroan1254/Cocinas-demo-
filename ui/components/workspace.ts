@@ -141,7 +141,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     viewButtons.set(preset, b);
     return b;
   };
-  const nightBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleNight() }, svgIcon(ICONS.moon), h("span", { class: "tool__label" }, "Noche"));
+  const nightBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleNight() }, svgIcon(ICONS.sun), h("span", { class: "tool__label" }, "Luz de día"));
   const measureBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleMeasure() }, svgIcon(ICONS.ruler), h("span", { class: "tool__label" }, "Medir"));
   const openBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleOpen() }, svgIcon(ICONS.door), h("span", { class: "tool__label" }, "Abrir todo"));
   const toolbar = h(
@@ -448,11 +448,11 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
 
   function toggleNight() {
     if (!viewer) return;
-    const on = !viewer.isNight;
-    viewer.setNight(on);
-    nightBtn.setAttribute("aria-pressed", String(on));
-    nightBtn.replaceChildren(svgIcon(on ? ICONS.sun : ICONS.moon), h("span", { class: "tool__label" }, on ? "Día" : "Noche"));
-    opts.announce(on ? "Iluminación de noche" : "Iluminación de día");
+    // Por defecto la escena está en modo «Showroom»; el botón activa la luz de día.
+    const showroom = !viewer.isNight;
+    viewer.setNight(showroom);
+    nightBtn.setAttribute("aria-pressed", String(!showroom));
+    opts.announce(showroom ? "Iluminación de showroom" : "Iluminación de luz de día");
   }
 
   function toggleMeasure(force?: boolean) {

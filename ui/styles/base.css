@@ -1,11 +1,30 @@
 /* ==========================================================================
-   Base: tokens derivados de la marca, tipografía, botones y utilidades.
-   Los colores de marca llegan como variables --c-* desde /config/brand.ts.
+   Base: «Piedra y luz». Showroom de noche: piedra sinterizada grafito, canto
+   pulido en las superficies y una única luz LED cálida (ámbar champán) para
+   la acción principal, el foco, las cotas y las líneas de luz.
+   Los colores de marca llegan como variables --c-* desde /config/brand.ts
+   (inyectadas en <head>); aquí se derivan el resto de tokens semánticos.
    ========================================================================== */
 
 :root {
-  --font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --font-display: "Geologica Variable", "Instrument Sans Variable", system-ui, sans-serif;
   --font-body: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Tokens semánticos derivados de la marca (fuente única: config/brand.ts). */
+  --c-surface-2: var(--c-surface-alt);
+  --c-ok: var(--c-success);
+  --c-warn: var(--c-warning);
+  --c-focus: var(--c-accent);
+  --c-ink-soft: color-mix(in srgb, var(--c-ink) 82%, var(--c-bg));
+  /* Bordes de controles: ≥ 3:1 sobre la superficie. */
+  --c-line-strong: #70757c;
+  --c-accent-rgb: 235 187 116;
+  --c-danger-soft: color-mix(in srgb, var(--c-danger) 14%, var(--c-surface));
+  --c-ok-soft: color-mix(in srgb, var(--c-ok) 13%, var(--c-surface));
+  --c-warn-soft: color-mix(in srgb, var(--c-warn) 14%, var(--c-surface));
+  /* Canto pulido: filo claro en el borde superior de las superficies. */
+  --c-edge: rgb(255 244 224 / 0.16);
+  --edge: inset 0 1px 0 rgb(255 244 224 / 0.09);
 
   /* Escala tipográfica: 7 pasos con razón 1,2 anclados en 16 px.
      Mínimo de interfaz 13,3 px; la lectura nunca baja de 16 px. */
@@ -15,26 +34,28 @@
   --fs-lg: 1.44rem;
   --fs-xl: clamp(1.73rem, 1.25rem + 1.9vw, 2.49rem);
   --fs-2xl: clamp(2.49rem, 1.6rem + 3.4vw, 3.58rem);
-  --fs-display: clamp(2.49rem, 1.3rem + 4.7vw, 4.3rem);
+  --fs-display: clamp(2.6rem, 1.2rem + 4.9vw, 4.6rem);
 
-  --radius-sm: 8px;
-  --radius: 14px;
-  --radius-lg: 22px;
-  --shadow-sm: 0 1px 2px rgb(29 33 31 / 0.06), 0 1px 1px rgb(29 33 31 / 0.04);
-  --shadow: 0 10px 30px -12px rgb(29 33 31 / 0.18), 0 2px 6px rgb(29 33 31 / 0.06);
-  --shadow-lg: 0 30px 60px -20px rgb(29 33 31 / 0.3);
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  /* Sombras sobre piedra oscura: con desplazamiento y desenfoque. */
+  --shadow-sm: 0 2px 4px rgb(0 0 0 / 0.35);
+  --shadow: 0 18px 36px -18px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 34px 64px -24px rgb(0 0 0 / 0.85), 0 4px 12px rgb(0 0 0 / 0.4);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --tap: 44px;
   /* Colores funcionales del plano (huecos y tomas); aparte de la paleta de marca. */
-  --c-plan-window: #4f84a6;
-  --c-plan-water: #2f78b5;
-  --c-plan-drain: #7b8089;
-  --c-plan-extraction: #c98a1b;
+  --c-plan-window: #6fb0d6;
+  --c-plan-water: #5aa6e0;
+  --c-plan-drain: #9aa1ab;
+  --c-plan-extraction: #e0a63d;
   --header-h: 64px;
   --container: 1180px;
   --gutter: clamp(16px, 4vw, 32px);
-  --focus: 0 0 0 3px var(--c-bg), 0 0 0 5px var(--c-accent);
-  color-scheme: light;
+  /* Foco de teclado: halo de luz cálida. */
+  --focus: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-focus), 0 0 18px 3px rgb(var(--c-accent-rgb) / 0.32);
+  color-scheme: dark;
 }
 
 *,
@@ -49,17 +70,42 @@ html {
   scroll-padding-top: calc(var(--header-h) + 12px);
   /* Deja sitio a la barra fija del asistente al enfocar campos. */
   scroll-padding-bottom: calc(var(--wizard-bar-h, 84px) + 16px);
+  background: var(--c-bg);
+  scrollbar-color: #4a4e55 var(--c-bg);
 }
 
+/* Piedra sinterizada: veta procedural muy tenue (SVG feTurbulence, ~600 B)
+   y dos reflejos amplios. Sin coste: una sola capa que se desplaza con la página. */
 body {
   margin: 0;
   font-family: var(--font-body);
   font-size: var(--fs-base);
   line-height: 1.55;
   color: var(--c-ink);
-  background: var(--c-bg);
+  background-color: var(--c-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='v' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.003 .05' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .94 0 0 0 0 .84 0 0 0 -3.4 1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)' opacity='.06'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 80% 40% at 12% 0%, rgb(255 236 200 / 0.045), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 100% 35%, rgb(255 236 200 / 0.03), transparent 70%);
+  background-size: 520px 520px, auto, auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+}
+
+/* Barras de desplazamiento y cursor de texto con la paleta. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4e55 transparent;
+}
+input,
+textarea {
+  caret-color: var(--c-accent);
+  accent-color: var(--c-accent);
 }
 
 img,
@@ -73,12 +119,14 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  font-weight: 450;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   margin: 0;
-  font-optical-sizing: auto;
   text-wrap: balance;
+}
+h3 {
+  letter-spacing: -0.02em;
 }
 
 p {
@@ -88,7 +136,11 @@ p {
 
 a {
   color: var(--c-accent);
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-thickness: 2px;
 }
 
 button,
@@ -97,6 +149,15 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+/* Cifras tabulares en medidas, cotas, contadores y cuotas. */
+.num,
+input[type="number"],
+.field__unit,
+.figure__num,
+[data-num] {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 :focus-visible {
@@ -127,8 +188,9 @@ textarea {
   top: -60px;
   z-index: 100;
   padding: 10px 16px;
-  background: var(--c-ink);
-  color: #fff;
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  font-weight: 600;
   border-radius: var(--radius-sm);
   transition: top 0.2s var(--ease-out);
 }
@@ -156,6 +218,50 @@ textarea {
   flex: none;
 }
 
+/* ---------- Línea de luz ----------
+   Filo cálido que «enciende» cada sección al entrar en vista, como las tiras
+   LED bajo los muebles. Crece de izquierda a derecha una sola vez (main.ts).
+   Sin JS o con movimiento reducido aparece ya encendida. */
+.section,
+.site-footer {
+  position: relative;
+}
+.section::before,
+.site-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
+  right: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
+  height: 1px;
+  background: linear-gradient(to right, var(--c-accent) 0%, rgb(var(--c-accent-rgb) / 0.55) 38%, rgb(var(--c-accent-rgb) / 0.08) 100%);
+  box-shadow: 0 0 14px 1px rgb(var(--c-accent-rgb) / 0.35);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.has-lit .section:not(.is-lit)::before,
+.has-lit .site-footer:not(.is-lit)::before {
+  transform: scaleX(0);
+  opacity: 0;
+}
+.has-lit .section.is-lit::before,
+.has-lit .site-footer.is-lit::before {
+  animation: light-grow 1.5s var(--ease-out) both;
+}
+@keyframes light-grow {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
 /* ---------- Botones ---------- */
 .btn {
   --btn-bg: transparent;
@@ -167,7 +273,7 @@ textarea {
   gap: 0.5em;
   min-height: 44px;
   padding: 0.6em 1.15em;
-  border-radius: 999px;
+  border-radius: var(--radius);
   border: 1px solid var(--btn-border);
   background: var(--btn-bg);
   color: var(--btn-fg);
@@ -181,7 +287,7 @@ textarea {
     border-color 0.2s var(--ease-out),
     color 0.2s var(--ease-out),
     transform 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out);
+    box-shadow 0.25s var(--ease-out);
   -webkit-tap-highlight-color: transparent;
   white-space: nowrap;
 }
@@ -189,29 +295,41 @@ textarea {
   transform: translateY(1px) scale(0.99);
 }
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
+/* Acción principal: perfil LED encendido. Filo claro arriba, brillo contenido debajo. */
 .btn--primary {
   --btn-bg: var(--c-accent);
   --btn-fg: var(--c-accent-ink);
-  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--c-accent) 80%, transparent);
+  --btn-border: color-mix(in srgb, var(--c-accent) 70%, #fff);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 10px 24px -12px rgb(var(--c-accent-rgb) / 0.65),
+    0 0 0 1px rgb(var(--c-accent-rgb) / 0.2);
 }
 .btn--primary:hover:not(:disabled) {
-  --btn-bg: color-mix(in srgb, var(--c-accent) 86%, #000);
-  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--c-accent) 90%, transparent);
+  --btn-bg: color-mix(in srgb, var(--c-accent) 90%, #fff);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 14px 32px -12px rgb(var(--c-accent-rgb) / 0.85),
+    0 0 0 1px rgb(var(--c-accent-rgb) / 0.35);
+}
+.btn--primary:focus-visible {
+  box-shadow: var(--focus), inset 0 1px 0 rgb(255 255 255 / 0.5);
 }
 .btn--ghost {
-  --btn-border: var(--c-line);
+  --btn-border: var(--c-line-strong);
   --btn-bg: transparent;
 }
 .btn--ghost:hover:not(:disabled) {
-  --btn-bg: var(--c-surface);
-  --btn-border: color-mix(in srgb, var(--c-ink) 30%, var(--c-line));
+  --btn-bg: var(--c-surface-2);
+  --btn-border: var(--c-accent);
 }
 .btn--soft {
   --btn-bg: var(--c-accent-soft);
   --btn-fg: var(--c-accent);
+  --btn-border: rgb(var(--c-accent-rgb) / 0.28);
 }
 .btn--soft:hover:not(:disabled) {
   --btn-bg: color-mix(in srgb, var(--c-accent-soft) 70%, var(--c-accent) 14%);
@@ -222,7 +340,7 @@ textarea {
 }
 .btn--lg {
   min-height: 52px;
-  padding: 0.8em 1.5em;
+  padding: 0.8em 1.6em;
 }
 /* Objetivos táctiles de 44 px como mínimo en pantallas táctiles. */
 @media (pointer: coarse) {
@@ -245,15 +363,22 @@ textarea {
   top: 0;
   z-index: 40;
   height: var(--header-h);
-  background: color-mix(in srgb, var(--c-bg) 86%, transparent);
-  backdrop-filter: saturate(1.4) blur(12px);
-  -webkit-backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid transparent;
-  transition: border-color 0.3s, box-shadow 0.3s;
+  background: var(--c-bg);
 }
-.site-header.is-scrolled {
-  border-bottom-color: var(--c-line);
-  box-shadow: 0 6px 20px -18px rgb(0 0 0 / 0.5);
+/* Filo de luz bajo la cabecera, solo al hacer scroll. */
+.site-header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgb(var(--c-accent-rgb) / 0.8) 18%, rgb(var(--c-accent-rgb) / 0.35) 60%, transparent);
+  box-shadow: 0 0 16px 1px rgb(var(--c-accent-rgb) / 0.22);
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-out);
+  pointer-events: none;
+}
+.site-header.is-scrolled::after {
+  opacity: 1;
 }
 .site-header__inner {
   height: 100%;
@@ -284,7 +409,8 @@ textarea {
   white-space: nowrap;
   font-family: var(--font-display);
   font-size: var(--fs-md);
-  font-weight: 560;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 .site-nav {
   display: none;
@@ -292,17 +418,33 @@ textarea {
   margin-left: auto;
 }
 .site-nav a {
+  position: relative;
   color: var(--c-ink-muted);
   text-decoration: none;
   font-size: var(--fs-base);
   font-weight: 500;
   padding: 8px 12px;
-  border-radius: 999px;
-  transition: color 0.2s, background-color 0.2s;
+  border-radius: var(--radius-sm);
+  transition: color 0.2s;
+}
+.site-nav a::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 1px;
+  background: var(--c-accent);
+  box-shadow: 0 0 8px rgb(var(--c-accent-rgb) / 0.6);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.35s var(--ease-out);
 }
 .site-nav a:hover {
   color: var(--c-ink);
-  background: var(--c-surface-alt);
+}
+.site-nav a:hover::after {
+  transform: scaleX(1);
 }
 .site-header__cta {
   margin-left: auto;
@@ -331,9 +473,8 @@ textarea {
 
 /* ---------- Pie ---------- */
 .site-footer {
-  border-top: 1px solid var(--c-line);
-  background: var(--c-surface-alt);
-  padding-block: 48px 28px;
+  background: linear-gradient(to bottom, var(--c-surface), var(--c-bg) 90%);
+  padding-block: 56px 28px;
   margin-top: 24px;
   font-size: var(--fs-base);
 }
@@ -360,6 +501,11 @@ textarea {
 .site-footer__contact a,
 .site-footer__legal a {
   color: var(--c-ink);
+  text-decoration-color: rgb(var(--c-accent-rgb) / 0.5);
+}
+.site-footer__contact a:hover,
+.site-footer__legal a:hover {
+  color: var(--c-accent);
 }
 .site-footer__legal {
   display: flex;
@@ -382,7 +528,7 @@ textarea {
   padding-top: 20px;
   border-top: 1px solid var(--c-line);
   /* Texto legal sobre piedra oscura: tinta casi plena para superar 7:1. */
-  color: color-mix(in srgb, var(--c-ink) 82%, var(--c-surface-alt));
+  color: color-mix(in srgb, var(--c-ink) 82%, var(--c-surface-2));
   font-size: var(--fs-xs);
   display: grid;
   gap: 6px;
@@ -402,7 +548,7 @@ body.is-workspace .site-footer {
   align-items: baseline;
 }
 .ai-notice .icon {
-  color: var(--c-highlight);
+  color: var(--c-accent);
   align-self: flex-start;
   margin-top: 0.1em;
 }
@@ -425,8 +571,10 @@ body.is-workspace .site-footer {
   gap: 10px;
   padding: 12px 12px 12px 16px;
   border-radius: var(--radius);
-  background: var(--c-ink);
-  color: #fff;
+  background: var(--c-surface-2);
+  color: var(--c-ink);
+  border: 1px solid var(--c-line);
+  border-top-color: var(--c-edge);
   box-shadow: var(--shadow-lg);
   animation: toast-in 0.35s var(--ease-out);
 }
@@ -434,10 +582,14 @@ body.is-workspace .site-footer {
   margin-top: 2px;
 }
 .toast--error {
-  background: var(--c-danger);
+  background: var(--c-danger-soft);
+  border-color: color-mix(in srgb, var(--c-danger) 45%, var(--c-line));
+}
+.toast--error .icon {
+  color: var(--c-danger);
 }
 .toast--success .icon {
-  color: #9fd8b5;
+  color: var(--c-ok);
 }
 .toast__text {
   flex: 1;
@@ -464,7 +616,7 @@ body.is-workspace .site-footer {
 }
 .toast__close:hover {
   opacity: 1;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.1);
 }
 .toast.is-leaving {
   opacity: 0;

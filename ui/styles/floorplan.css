@@ -29,9 +29,9 @@
   --fp-accent: var(--c-accent, #2f5a4c);
   --fp-accent-soft: var(--c-accent-soft, #e1ebe5);
   --fp-dim: var(--c-highlight, #a2492f);
-  --fp-water: #1f6aa5;
-  --fp-drain: #5d636c;
-  --fp-extract: #a56a00;
+  --fp-water: var(--c-plan-water, #1f6aa5);
+  --fp-drain: var(--c-plan-drain, #5d636c);
+  --fp-extract: var(--c-plan-extraction, #a56a00);
   display: block;
   width: 100%;
   height: auto;
@@ -95,8 +95,13 @@
   stroke-width: 1;
 }
 .fp-mod-label {
-  fill: var(--fp-muted);
+  fill: var(--fp-ink);
   font-weight: 600;
+  /* Halo del color de la lámina: la cifra se lee aunque cruce un trazo. */
+  paint-order: stroke;
+  stroke: var(--fp-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .fp-sym {
   fill: var(--fp-surface);
@@ -111,6 +116,10 @@
 .fp-sym-text {
   fill: var(--fp-accent);
   font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--fp-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .fp-counter {
   fill: none;
@@ -171,7 +180,7 @@
   fill: var(--fp-ink);
 }
 .fp-badge-text {
-  fill: #fff;
+  fill: var(--c-bg, #fff);
   font-weight: 700;
   dominant-baseline: auto;
 }
@@ -272,9 +281,9 @@
   --fp-accent: var(--c-accent, #2f5a4c);
   --fp-accent-soft: var(--c-accent-soft, #e1ebe5);
   --fp-dim: var(--c-highlight, #a2492f);
-  --fp-water: #1f6aa5;
-  --fp-drain: #5d636c;
-  --fp-extract: #a56a00;
+  --fp-water: var(--c-plan-water, #1f6aa5);
+  --fp-drain: var(--c-plan-drain, #5d636c);
+  --fp-extract: var(--c-plan-extraction, #a56a00);
 }
 .fp-legend__sw * {
   vector-effect: non-scaling-stroke;
@@ -282,6 +291,24 @@
 
 /* --- Impresión: blanco, negro y gris --- */
 @media print {
+  .fp-badge-text {
+    fill: #fff;
+  }
+  .fp-legend__list {
+    color: #000;
+  }
+  .fp-legend__sw {
+    --fp-ink: #000;
+    --fp-muted: #333;
+    --fp-surface: #fff;
+    --fp-stone: #e6e6e6;
+    --fp-accent: #000;
+    --fp-accent-soft: #fff;
+    --fp-dim: #000;
+    --fp-water: #000;
+    --fp-drain: #555;
+    --fp-extract: #888;
+  }
   .fp {
     --fp-ink: #000;
     --fp-muted: #333;

@@ -9,27 +9,33 @@ import { resolve } from "node:path";
 import { brand } from "../config/brand";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const kitchen = readFileSync(resolve(import.meta.dirname, "assets/og-kitchen.jpg")).toString("base64");
+const root = resolve(import.meta.dirname, "..");
+// Misma cocina 3D del visor que el héroe de la web (ui/public/kitchen-3d.webp).
+const kitchen = readFileSync(resolve(root, "ui/public/kitchen-3d.webp")).toString("base64");
+const font = readFileSync(resolve(root, "node_modules/@fontsource-variable/geologica/files/geologica-latin-wght-normal.woff2")).toString("base64");
 const c = brand.colors;
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:G;font-weight:100 900;src:url(data:font/woff2;base64,${font}) format("woff2")}
 *{box-sizing:border-box;margin:0}
-body{width:1200px;height:630px;background:${c.background};font-family:Georgia,serif;color:${c.ink};display:grid;grid-template-columns:520px 1fr;overflow:hidden}
-.copy{padding:64px 0 56px 64px;display:flex;flex-direction:column;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:600}
+body{width:1200px;height:630px;background:${c.background};font-family:G,system-ui,sans-serif;color:${c.ink};position:relative;overflow:hidden}
+.img{position:absolute;right:0;top:0;width:800px;height:630px;background:url(data:image/webp;base64,${kitchen}) 0 50%/cover;-webkit-mask-image:linear-gradient(to right,transparent,#000 38%)}
+.copy{position:absolute;left:64px;top:56px;bottom:56px;width:560px;display:flex;flex-direction:column;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:14px;font-size:28px;font-weight:500;letter-spacing:-.5px}
 .brand span.logo{width:44px;height:44px;color:${c.accent}}
 .brand svg{width:100%;height:100%}
-h1{font-size:60px;line-height:1.04;font-weight:500;letter-spacing:-1px;margin-bottom:18px}
-h1 em{color:${c.accent}}
-p{font-family:Helvetica,Arial,sans-serif;font-size:22px;color:${c.inkMuted};line-height:1.4}
-.pill{display:inline-block;margin-top:18px;font-family:Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:${c.accentInk};background:${c.accent};padding:10px 18px;border-radius:999px}
-.img{margin:36px 36px 36px 0;border-radius:28px;background:url(data:image/jpeg;base64,${kitchen}) center/cover;box-shadow:0 30px 60px -30px rgba(0,0,0,.4)}
+h1{font-size:68px;line-height:1.02;font-weight:420;letter-spacing:-2.6px;margin-bottom:20px}
+h1 em{font-style:normal;color:${c.accent}}
+p{font-size:23px;color:${c.inkMuted};line-height:1.4}
+.pill{display:inline-block;margin-top:22px;font-size:20px;font-weight:600;color:${c.accentInk};background:${c.accent};padding:12px 22px;border-radius:10px;box-shadow:0 10px 30px -10px ${c.accent}}
+.rule{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(to right,transparent,${c.accent} 25%,transparent 90%)}
 </style></head><body>
+<div class="img"></div>
 <div class="copy">
   <div class="brand"><span class="logo">${brand.logoSvg}</span>${esc(brand.productName)}</div>
-  <div><h1>Tu cocina a medida, <em>en 3D</em></h1><p>Medidas reales, distribución con IA y acabados al momento.</p><span class="pill">Diseña con ${esc(brand.assistant.name)}</span></div>
+  <div><h1>Tu cocina a medida, <em>en 3D</em></h1><p>Medidas reales, distribución con IA y acabados al momento.</p><span class="pill">Diseña tu cocina</span></div>
 </div>
-<div class="img"></div>
+<div class="rule"></div>
 </body></html>`;
 
 // require() respeta NODE_PATH, útil si Playwright está instalado globalmente.

@@ -19,8 +19,10 @@ export interface ViewerOptions {
 }
 
 const CM = 0.01;
-const DAY_BG = "#E3DDD3";
-const ACCENT = "#2F5A4C";
+/** Fondo del modo «Luz de día» (grafito azulado claro) y del modo «Showroom» (grafito cálido). */
+const DAY_BG = "#3A3F47";
+const SHOWROOM_BG = "#16171A";
+const ACCENT = "#E9B872";
 /** Normal hacia el interior de cada pared (mundo). */
 const INWARD: Record<"A" | "B" | "C" | "D", [number, number]> = { A: [0, 1], B: [-1, 0], C: [0, -1], D: [1, 0] };
 
@@ -41,8 +43,9 @@ export class KitchenViewer {
   private hemi = new THREE.HemisphereLight("#FFF8F0", "#B9A58F", 0.3);
   private sun = new THREE.DirectionalLight("#FFF3E2", 2.4);
   private nightLights = new THREE.Group();
-  private night = false;
-  private nightK = 0;
+  /** `night` = modo «Showroom» (por defecto); falso = «Luz de día». */
+  private night = true;
+  private nightK = 1;
   private frame = 0;
   private needsRender = true;
   private animating = new Set<OpenableRuntime>();
@@ -93,13 +96,13 @@ export class KitchenViewer {
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.envTex;
-    this.scene.background = new THREE.Color(DAY_BG);
+    this.scene.background = new THREE.Color(SHOWROOM_BG);
 
     this.sun.castShadow = true;
     const isSmall = Math.min(window.innerWidth, window.innerHeight) < 700;
     this.sun.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.02;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.hemi, this.sun, this.sun.target, this.nightLights, this.measureGroup, this.highlightGroup);
 
     this.measureLabel = document.createElement("div");
@@ -356,7 +359,7 @@ export class KitchenViewer {
     if (spots > 0) {
       const ceiling = new THREE.PointLight("#FFE2C0", 0, 0, 2);
       ceiling.position.set(this.roomSize.x / 2, this.roomSize.y - 0.2, this.roomSize.z / 2);
-      ceiling.userData.base = Math.min(12, 2 + spots * 0.8);
+      ceiling.userData.base = Math.min(3.2, 0.8 + spots * 0.22);
       this.nightLights.add(ceiling);
     }
   }
@@ -364,18 +367,20 @@ export class KitchenViewer {
   private applyDayNight() {
     const k = this.nightK;
     const day = new THREE.Color(DAY_BG);
-    const nightC = new THREE.Color("#161B24");
+    const nightC = new THREE.Color(SHOWROOM_BG);
     (this.scene.background as THREE.Color).copy(day.lerp(nightC, k));
-    this.scene.environmentIntensity = 0.55 - k * 0.37;
-    this.hemi.intensity = 0.3 * (1 - k) + 0.05 * k;
-    this.sun.intensity = 1.8 * (1 - k);
-    this.sun.castShadow = k < 0.5;
+    this.scene.environmentIntensity = 0.55 - k * 0.4;
+    this.hemi.intensity = 0.3 * (1 - k) + 0.06 * k;
+    // Foco de exposición cálido en el showroom; sol neutro y más intenso de día.
+    this.sun.intensity = 2.1 * (1 - k) + 1.15 * k;
+    this.sun.color.set("#FFF3E2").lerp(new THREE.Color("#FFD59A"), k);
+    this.sun.castShadow = true;
     for (const l of this.nightLights.children as THREE.PointLight[]) {
-      const base = (l.userData.base as number | undefined) ?? (l.distance > 3 ? 7 : 4);
+      const base = (l.userData.base as number | undefined) ?? (l.distance > 3 ? 7 : 6);
       l.intensity = base * k;
     }
     this.lib.setNight(k > 0.5, k);
-    this.renderer.toneMappingExposure = 0.92 + k * 0.23;
+    this.renderer.toneMappingExposure = 0.95 + k * 0.15;
   }
 
   /* ---------- Interacción ---------- */

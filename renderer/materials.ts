@@ -8,6 +8,8 @@ import { finishTexture, inductionTexture } from "./textures";
  * Biblioteca de materiales PBR compartidos. Cambiar un acabado actualiza el
  * material en vivo, sin reconstruir la escena ni volver a llamar a la IA.
  */
+const WALL_SHOWROOM = new THREE.Color("#6F6B66");
+
 export class MaterialLibrary {
   private slots = new Map<string, THREE.Material>();
   readonly wall = new THREE.MeshStandardMaterial({ color: "#F1EDE6", roughness: 0.95, side: THREE.FrontSide });
@@ -116,6 +118,9 @@ export class MaterialLibrary {
 
   setNight(on: boolean, k = on ? 1 : 0) {
     this.night = on;
+    // En el showroom las paredes bajan a un greige de piedra para que los muebles destaquen.
+    this.wall.color.set("#F1EDE6").lerp(WALL_SHOWROOM, 0.9 * k);
+    this.reveal.color.set("#E9E4DB").lerp(WALL_SHOWROOM, 0.9 * k);
     (this.get("led") as THREE.MeshStandardMaterial).emissiveIntensity = 2.2 * k;
     (this.get("bulb") as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + 3 * k;
     const glass = this.get("glass") as THREE.MeshPhysicalMaterial;

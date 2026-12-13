@@ -124,8 +124,9 @@
   flex-direction: column;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: #ece7df;
+  background: #16171a;
   border: 1px solid var(--c-line);
+  border-top-color: var(--c-edge);
   height: min(72svh, 680px);
   min-height: 400px;
   isolation: isolate;
@@ -276,7 +277,7 @@
   text-align: center;
   padding: 24px;
   color: var(--c-ink-muted);
-  background: linear-gradient(120deg, #ece7df 30%, #f4f0ea 50%, #ece7df 70%) 0 0 / 300% 100%;
+  background: linear-gradient(120deg, #16171a 30%, #202226 50%, #16171a 70%) 0 0 / 300% 100%;
   animation: shimmer 1.8s linear infinite;
 }
 .ws-fallback {
@@ -311,10 +312,9 @@
   margin: 0;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.85);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  font-size: 0.8rem;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  font-size: var(--fs-xs);
   color: var(--c-ink);
   white-space: nowrap;
   max-width: calc(100% - 24px);
@@ -324,8 +324,9 @@
   box-shadow: var(--shadow-sm);
 }
 .ws-measure-status {
-  background: var(--c-highlight);
-  color: #fff;
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-accent-ink);
   font-weight: 600;
   white-space: normal;
   text-align: center;
@@ -337,8 +338,8 @@
   pointer-events: none;
   padding: 4px 10px;
   border-radius: 8px;
-  background: var(--c-highlight);
-  color: #fff;
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
   font-weight: 700;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
@@ -355,9 +356,9 @@
   gap: 6px;
   padding: 6px;
   border-radius: 16px;
-  background: rgb(255 255 255 / 0.9);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-top-color: var(--c-edge);
   box-shadow: var(--shadow);
   max-width: calc(100% - 16px);
   overflow-x: auto;
@@ -452,7 +453,7 @@
 .ws-tab[aria-selected="true"] {
   background: var(--c-surface);
   color: var(--c-ink);
-  box-shadow: var(--shadow-sm);
+  box-shadow: inset 0 1px 0 var(--c-edge), inset 0 -2px 0 var(--c-accent), var(--shadow-sm);
 }
 .ws-tabpanel {
   padding: 18px 18px 24px;
@@ -605,7 +606,7 @@
 }
 .mod--sink,
 .mod--dishwasher {
-  background: color-mix(in srgb, #2f78b5 16%, var(--c-surface));
+  background: color-mix(in srgb, var(--c-plan-water) 18%, var(--c-surface));
 }
 .mod--hob,
 .mod--hob-oven,
@@ -664,8 +665,10 @@
   body.is-printing-plan > *:not(.print-host) {
     display: none !important;
   }
+  html,
   body.is-printing-plan {
-    background: #fff;
+    background: #fff !important;
+    background-image: none !important;
   }
   body.is-printing-plan .print-host {
     display: block;

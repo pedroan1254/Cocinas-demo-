@@ -140,9 +140,8 @@
   padding: 14px clamp(16px, 3.5vw, 36px);
   padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--c-line);
-  background: color-mix(in srgb, var(--c-surface) 97%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--c-surface);
+  box-shadow: 0 -14px 24px -16px rgb(0 0 0 / 0.6);
 }
 .wizard__summary {
   flex: 1;
@@ -310,22 +309,24 @@
   width: 100%;
   min-height: 46px;
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--c-ink) 22%, var(--c-line));
-  border-radius: 10px;
-  background: var(--c-surface);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--radius);
+  /* Campo hundido: interior más oscuro que la superficie y sombra interior arriba. */
+  background-color: color-mix(in srgb, var(--c-bg) 70%, var(--c-surface));
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.35);
   transition:
     border-color 0.2s,
     box-shadow 0.2s;
 }
 .input:hover {
-  border-color: color-mix(in srgb, var(--c-ink) 40%, var(--c-line));
+  border-color: color-mix(in srgb, var(--c-ink) 45%, var(--c-line-strong));
 }
 .input:focus-visible,
 .input:focus {
   outline: none;
   border-color: var(--c-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 22%, transparent);
-  border-radius: 10px;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.35), 0 0 0 3px rgb(var(--c-accent-rgb) / 0.22), 0 0 18px 2px rgb(var(--c-accent-rgb) / 0.2);
+  border-radius: var(--radius);
 }
 .input[aria-invalid="true"] {
   border-color: var(--c-danger);
@@ -798,8 +799,8 @@
   border-radius: 12px;
   background: var(--sw1);
   box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 0.1),
-    0 1px 2px rgb(0 0 0 / 0.08);
+    inset 0 0 0 1px rgb(255 255 255 / 0.24),
+    0 2px 4px rgb(0 0 0 / 0.45);
   transition:
     transform 0.2s var(--ease-out),
     box-shadow 0.2s;
@@ -890,9 +891,7 @@
   box-shadow: var(--shadow-lg);
 }
 .progress-dialog::backdrop {
-  background: rgb(29 33 31 / 0.45);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgb(6 6 8 / 0.72);
 }
 .progress-dialog[open] {
   animation: dialog-in 0.4s var(--ease-out);

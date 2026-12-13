@@ -117,14 +117,17 @@
   overflow-wrap: anywhere;
 }
 .chat-bubble--user {
-  background: var(--c-accent);
-  color: var(--c-accent-ink);
+  background: color-mix(in srgb, var(--c-accent) 20%, var(--c-surface-2));
+  border: 1px solid rgb(var(--c-accent-rgb) / 0.42);
+  border-top-color: rgb(var(--c-accent-rgb) / 0.6);
+  color: var(--c-ink);
   border-bottom-right-radius: 6px;
   white-space: pre-line;
 }
 .chat-bubble--nova {
-  background: var(--c-surface);
+  background: var(--c-surface-2);
   border: 1px solid var(--c-line);
+  border-top-color: var(--c-edge);
   border-bottom-left-radius: 6px;
   box-shadow: var(--shadow-sm);
 }
@@ -381,9 +384,7 @@
   animation: dialog-in 0.4s var(--ease-out);
 }
 .variants-dialog::backdrop {
-  background: rgb(29 33 31 / 0.5);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgb(6 6 8 / 0.78);
 }
 .variants {
   display: flex;

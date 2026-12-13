@@ -1,5 +1,4 @@
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/fraunces/opsz-italic.css";
+import "@fontsource-variable/geologica/wght.css";
 import "@fontsource-variable/instrument-sans/index.css";
 import "./styles/base.css";
 import "./styles/landing.css";
@@ -70,6 +69,30 @@ function setupReveal() {
     el.style.setProperty("--reveal-delay", `${Math.min(i % 4, 3) * 70}ms`);
     io.observe(el);
   });
+}
+
+/**
+ * Gesto firma: cada sección «enciende» su línea de luz la primera vez que entra
+ * en vista (una sola vez). Con movimiento reducido las líneas ya están encendidas.
+ */
+function setupLight() {
+  const targets = document.querySelectorAll<HTMLElement>(".section, .site-footer");
+  if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
+    targets.forEach((el) => el.classList.add("is-lit"));
+    return;
+  }
+  document.documentElement.classList.add("has-lit");
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add("is-lit");
+        io.unobserve(e.target);
+      }
+    },
+    { rootMargin: "0px 0px -12% 0px", threshold: 0 },
+  );
+  targets.forEach((el) => io.observe(el));
 }
 
 function setupHeader() {
@@ -242,6 +265,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 setupReveal();
+setupLight();
 setupHeader();
 renderSavedBanner();
 qs("#designer-title").setAttribute("tabindex", "-1");

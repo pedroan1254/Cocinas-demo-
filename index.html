@@ -21,6 +21,8 @@
     <meta name="twitter:title" content="%BRAND_TITLE%" />
     <meta name="twitter:description" content="%BRAND_DESCRIPTION%" />
     <meta name="twitter:image" content="%BRAND_OG_IMAGE%" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/geologica/files/geologica-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2" />
     <style>%BRAND_CSS_VARS%</style>
     <script type="application/ld+json">%BRAND_JSONLD%</script>
   </head>
@@ -46,16 +48,29 @@
       <!-- Landing -->
       <div class="landing" data-landing>
         <section class="hero" id="inicio" aria-labelledby="hero-title">
+          <div class="hero__stage" aria-hidden="false">
+            <img
+              class="hero__img"
+              src="/kitchen-3d.webp"
+              srcset="/kitchen-3d-800.webp 800w, /kitchen-3d.webp 1600w"
+              sizes="(min-width: 940px) 62vw, 100vw"
+              width="1600"
+              height="1200"
+              alt="Cocina en L con frentes de roble, encimera de mármol blanco y luz LED bajo los muebles altos, vista en 3D desde una esquina"
+              fetchpriority="high"
+              decoding="async"
+            />
+            <span class="hero__sweep" aria-hidden="true"></span>
+          </div>
           <div class="container hero__grid">
             <div class="hero__copy">
-              <p class="dim-tag">Diseño de cocinas con inteligencia artificial</p>
               <h1 id="hero-title" class="hero__title">Tu cocina a medida, <em>diseñada en minutos</em></h1>
               <p class="hero__lead">
                 Introduce las medidas reales de tu cocina y %BRAND_ASSISTANT%, nuestra diseñadora con IA, te propone una distribución que respeta pasillos, tomas y
                 ergonomía. La verás en 3D, podrás abrir cajones y cambiar acabados al momento.
               </p>
               <div class="hero__actions">
-                <a class="btn btn--primary btn--lg" href="#disenar">Diseñar con %BRAND_ASSISTANT%</a>
+                <a class="btn btn--primary btn--lg" href="#disenar">Diseña tu cocina</a>
                 <a class="btn btn--ghost btn--lg" href="#como-funciona">Ver cómo funciona</a>
               </div>
               <ul class="hero__trust" role="list">
@@ -63,65 +78,25 @@
                 <li>Vista 3D interactiva</li>
                 <li>Gratis y sin compromiso</li>
               </ul>
+              <dl class="hero__cotas">
+                <div class="cota">
+                  <dt>Pasillo mínimo</dt>
+                  <dd><span class="num">90</span> cm</dd>
+                </div>
+                <div class="cota">
+                  <dt>Triángulo de trabajo</dt>
+                  <dd><span class="num">120–270</span> cm</dd>
+                </div>
+                <div class="cota">
+                  <dt>Módulos estándar</dt>
+                  <dd><span class="num">30–120</span> cm</dd>
+                </div>
+              </dl>
             </div>
-            <div class="hero__visual reveal">
-              <figure class="plan-fig" aria-label="Plano acotado de una cocina en L con isla">
-                <svg class="plan-art" viewBox="0 0 520 388" role="img" aria-hidden="true" focusable="false">
-                <defs>
-                  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1" opacity=".25" />
-                  </pattern>
-                </defs>
-                <g class="plan-art__walls">
-                  <path d="M60 60 H460 V360 H60 Z" fill="none" stroke="currentColor" stroke-width="6" />
-                  <path d="M200 57 h120" stroke="var(--c-surface)" stroke-width="10" />
-                  <path d="M200 57 h120" stroke="currentColor" stroke-width="1.5" />
-                  <path d="M120 363 h80" stroke="var(--c-surface)" stroke-width="10" />
-                  <path d="M120 360 a80 80 0 0 1 80 -80" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".6" />
-                </g>
-                <g class="plan-art__cabinets">
-                  <rect x="63" y="63" width="394" height="54" fill="url(#hatch)" stroke="currentColor" stroke-width="1.5" />
-                  <rect x="403" y="117" width="54" height="160" fill="url(#hatch)" stroke="currentColor" stroke-width="1.5" />
-                  <rect x="63" y="63" width="54" height="54" class="plan-art__tall" />
-                  <rect x="236" y="72" width="48" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" />
-                  <circle cx="420" cy="170" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
-                  <circle cx="440" cy="196" r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
-                  <circle cx="420" cy="222" r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
-                  <circle cx="440" cy="248" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
-                  <rect x="170" y="200" width="180" height="70" rx="3" class="plan-art__island" />
-                  <circle cx="200" cy="292" r="11" fill="none" stroke="currentColor" stroke-width="1.2" />
-                  <circle cx="260" cy="292" r="11" fill="none" stroke="currentColor" stroke-width="1.2" />
-                  <circle cx="320" cy="292" r="11" fill="none" stroke="currentColor" stroke-width="1.2" />
-                </g>
-                <g class="plan-art__dims">
-                  <path d="M60 30 H460 M60 22 V38 M460 22 V38" />
-                  <text x="260" y="24">400 cm</text>
-                  <path d="M490 60 V360 M482 60 H498 M482 360 H498" />
-                  <text x="500" y="214" transform="rotate(90 500 214)">300 cm</text>
-                  <path d="M170 130 V190 M162 130 H178 M162 190 H178" />
-                  <text x="150" y="165" class="plan-art__small">110</text>
-                </g>
-              </svg>
-              </figure>
-              <div class="hero__band">
-                <p class="nova-bubble">
-                  <span class="nova-avatar" aria-hidden="true">N</span>
-                  <span><strong>%BRAND_ASSISTANT%</strong> «He puesto el fregadero bajo la ventana y dejado 110 cm de pasillo hasta la isla.»</span>
-                </p>
-                <figure class="shot-card">
-                  <img
-                    src="/kitchen-3d.webp"
-                    width="900"
-                    height="675"
-                    alt="Cocina con isla central, frentes blancos y suelo de madera, vista en 3D desde una esquina"
-                    loading="lazy"
-                    decoding="async"
-                    fetchpriority="low"
-                  />
-                  <figcaption>La misma cocina, en 3D</figcaption>
-                </figure>
-              </div>
-            </div>
+            <p class="nova-bubble">
+              <span class="nova-avatar" aria-hidden="true">N</span>
+              <span><strong>%BRAND_ASSISTANT%</strong> «He puesto el fregadero bajo la ventana y dejado 110 cm de pasillo libre.»</span>
+            </p>
           </div>
         </section>
 

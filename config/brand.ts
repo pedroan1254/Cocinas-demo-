@@ -21,14 +21,14 @@ export interface BrandConfig {
     greeting: string;
   };
   colors: {
-    /** Fondo general (piedra cálida). */
+    /** Fondo general (piedra sinterizada grafito). */
     background: string;
     surface: string;
     surfaceAlt: string;
     ink: string;
     inkMuted: string;
     line: string;
-    /** Color principal de marca: botones, enlaces, foco. Debe tener contraste AA con blanco. */
+    /** Luz de marca (LED cálido): acción principal, foco y cotas. Debe tener contraste AA con `accentInk`. */
     accent: string;
     accentInk: string;
     accentSoft: string;
@@ -78,7 +78,7 @@ export const brand: BrandConfig = {
   fileSlug: "marca-cocinas",
   tagline: "Tu cocina a medida, diseñada en minutos",
   logoSvg:
-    '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="3" y="3" width="26" height="26" rx="7" fill="currentColor"/><path d="M9 21.5V11h14v10.5M9 15.5h14M16 15.5v6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="3" y="3" width="26" height="26" rx="7" fill="currentColor"/><path d="M9 21.5V11h14v10.5M9 15.5h14M16 15.5v6" fill="none" stroke="#17130B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   assistant: {
     name: "Nova",
     title: "Nova, tu diseñadora de cocinas con IA",
@@ -86,19 +86,19 @@ export const brand: BrandConfig = {
       "Hola, soy Nova. Dime cómo es tu cocina y te propongo una distribución a medida que podrás ver en 3D.",
   },
   colors: {
-    background: "#F4F0EA",
-    surface: "#FFFFFF",
-    surfaceAlt: "#ECE6DC",
-    ink: "#1D211F",
-    inkMuted: "#555B57",
-    line: "#D9D2C6",
-    accent: "#2F5A4C",
-    accentInk: "#FFFFFF",
-    accentSoft: "#E1EBE5",
-    highlight: "#A2492F",
-    danger: "#A33A2C",
-    warning: "#8A5A00",
-    success: "#2F6B45",
+    background: "#131416",
+    surface: "#1C1D20",
+    surfaceAlt: "#25272B",
+    ink: "#F4F1EA",
+    inkMuted: "#A3A7AD",
+    line: "#34363B",
+    accent: "#EBBB74",
+    accentInk: "#1B1409",
+    accentSoft: "#2B2418",
+    highlight: "#F2C887",
+    danger: "#FF9C8D",
+    warning: "#F0B24E",
+    success: "#86D6A4",
   },
   seo: {
     siteUrl: "https://www.ejemplo-marca.es",
@@ -107,7 +107,7 @@ export const brand: BrandConfig = {
       "Introduce las medidas de tu cocina y Nova, nuestra diseñadora con inteligencia artificial, te propone una distribución real en 3D: módulos, electrodomésticos y acabados. Gratis y sin compromiso.",
     ogImage: "/og-image.png",
     locale: "es_ES",
-    themeColor: "#2F5A4C",
+    themeColor: "#131416",
   },
   business: {
     legalName: `${NAME} Interiorismo S.L.`,
