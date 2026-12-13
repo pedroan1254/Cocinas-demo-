@@ -1,0 +1,290 @@
+/* ==========================================================================
+   Acceso de tiendas: zona de cuenta en la cabecera, diálogo de acceso y de
+   contraseña. Solo tokens de base.css. El movimiento reducido lo aplana la
+   regla global de base.css.
+   ========================================================================== */
+
+/* ---------- Cabecera ---------- */
+.site-header__account {
+  position: relative;
+  flex: none;
+}
+.site-nav + .site-header__cta + .site-header__account,
+.site-header__cta + .site-header__account {
+  margin-left: 0;
+}
+.account {
+  position: relative;
+}
+.account__login,
+.account__trigger {
+  gap: 0.45em;
+}
+.account__trigger {
+  max-width: min(240px, 36vw);
+}
+.account__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account__chevron {
+  width: 1em;
+  height: 1em;
+  transition: transform 0.2s var(--ease-out);
+}
+.account__trigger[aria-expanded="true"] .account__chevron {
+  transform: rotate(180deg);
+}
+.account__trigger[aria-expanded="true"] {
+  border-color: var(--c-accent);
+  background: var(--c-surface-2);
+}
+.account__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  min-width: 220px;
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: 8px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-top-color: var(--c-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--edge), var(--shadow-lg);
+  animation: account-in 0.18s var(--ease-out);
+}
+@keyframes account-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.account__who {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-ink-muted);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+.account__tenant {
+  color: var(--c-ink);
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+.account__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.account__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--c-ink);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.account__item .icon {
+  color: var(--c-ink-muted);
+}
+.account__item:hover {
+  background: var(--c-surface-2);
+}
+.account__item:hover .icon {
+  color: var(--c-accent);
+}
+
+/* Móvil: la cabecera no puede desbordar. */
+@media (max-width: 560px) {
+  .site-header__inner {
+    gap: 8px;
+  }
+  .brand__name {
+    display: none;
+  }
+  .site-header__cta {
+    margin-left: auto;
+  }
+  .account__trigger {
+    max-width: 38vw;
+  }
+}
+@media (max-width: 380px) {
+  .site-header__inner {
+    gap: 6px;
+  }
+  .site-header__cta,
+  .account__login,
+  .account__trigger {
+    padding-inline: 0.7em;
+  }
+}
+
+/* ---------- Diálogos ---------- */
+.auth-dialog {
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border-top: 1px solid var(--c-edge);
+  box-shadow: var(--edge), var(--shadow-lg);
+}
+.auth-dialog::backdrop {
+  background: rgb(6 6 8 / 0.78);
+}
+.auth-dialog[open] {
+  animation: dialog-in 0.4s var(--ease-out);
+}
+.auth-dialog__body {
+  padding: 28px clamp(20px, 5vw, 32px) 24px;
+  display: grid;
+  gap: 12px;
+}
+.auth-dialog__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+  border: 1px solid rgb(var(--c-accent-rgb) / 0.28);
+}
+.auth-dialog__icon .icon {
+  width: 24px;
+  height: 24px;
+}
+.auth-dialog__title {
+  font-size: var(--fs-lg);
+}
+.auth-dialog__lead {
+  color: var(--c-ink-muted);
+}
+.auth-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+}
+.auth-pw {
+  position: relative;
+}
+.auth-pw .auth-input {
+  padding-right: 52px;
+}
+.auth-reveal {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--c-ink-muted);
+  cursor: pointer;
+}
+.auth-reveal:hover {
+  color: var(--c-ink);
+  background: var(--c-surface-2);
+}
+.auth-error {
+  min-height: 0;
+  color: var(--c-danger);
+  font-size: var(--fs-base);
+  font-weight: 550;
+}
+.auth-error:empty {
+  display: none;
+}
+.auth-input[aria-invalid="true"] {
+  border-color: var(--c-danger);
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+.auth-submit {
+  flex: 1 1 auto;
+}
+.auth-submit[aria-busy="true"] {
+  cursor: progress;
+}
+.auth-submit.is-loading .auth-submit__label::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.55em;
+  vertical-align: -0.12em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: spin 0.9s linear infinite;
+}
+
+/* Requisitos de la contraseña nueva. */
+.auth-reqs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--c-ink-muted);
+}
+.auth-req {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-req__mark {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--c-line-strong);
+  position: relative;
+}
+.auth-req.is-met {
+  color: var(--c-ink);
+}
+.auth-req.is-met .auth-req__mark {
+  border-color: var(--c-ok);
+  background: var(--c-ok);
+}
+.auth-req.is-met .auth-req__mark::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 0.5px;
+  width: 3px;
+  height: 7px;
+  border: solid var(--c-bg);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}

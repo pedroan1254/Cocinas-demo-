@@ -36,6 +36,11 @@ export const ICONS = {
   zoomOut: s('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M8 11h6"/>'),
   chevron: s('<path d="M6 9l6 6 6-6"/>'),
   pointer: s('<path d="M6 3l12 8-5.2 1.3L16 19l-2.6 1.2-3.1-6.5L6 17z"/>'),
+  eye: s('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: s('<path d="M3 3l18 18M10.6 6a9 9 0 0 1 1.4-.1c6.4 0 10 6.1 10 6.1a17 17 0 0 1-3.2 3.9M6.6 7.6A17 17 0 0 0 2 12s3.6 6.5 10 6.5a9.6 9.6 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+  logout: s('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
+  key: s('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>'),
+  user: s('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   more: s('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
 } as const;
 

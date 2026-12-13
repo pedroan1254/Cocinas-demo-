@@ -1,3 +1,4 @@
+import { brand } from "../config/brand";
 import type { KitchenDesign } from "../schema/design";
 import type { DesignRequest } from "../schema/request";
 
@@ -37,14 +38,58 @@ export interface VariantFailure {
   message: string;
 }
 
+/** Qué pide la respuesta del servidor a la interfaz. */
+export type ApiErrorKind = "login_required" | "must_change_password" | "no_ai" | "other";
+
+/** Clasifica un fallo HTTP. Función pura: el manejo de sesión de toda la app parte de aquí. */
+export function classifyApiError(status: number, code?: string): ApiErrorKind {
+  if (status === 401) return "login_required";
+  if (status === 403 && code === "must_change_password") return "must_change_password";
+  if (status === 503) return "no_ai";
+  return "other";
+}
+
+/** Mensaje propio cuando la tienda no tiene el diseñador activado (503). */
+export const NO_AI_MESSAGE = `Tu tienda todavía no tiene el diseñador activado. Contacta con ${brand.name} para activarlo.`;
+
 export class ApiError extends Error {
+  readonly kind: ApiErrorKind;
   constructor(
     message: string,
     readonly status = 0,
     readonly fields: { path: string; message: string }[] = [],
+    readonly code?: string,
   ) {
     super(message);
+    this.kind = classifyApiError(status, code);
   }
+}
+
+/** Avisos de sesión que el servidor provoca en cualquier llamada de diseño. */
+export type SessionIssue = "login_required" | "must_change_password";
+type IssueListener = (issue: SessionIssue) => void;
+const issueListeners = new Set<IssueListener>();
+
+/** Suscripción única para reaccionar a 401 y a «cambia tu contraseña» sin repetir lógica en cada llamada. */
+export function onSessionIssue(fn: IssueListener): () => void {
+  issueListeners.add(fn);
+  return () => issueListeners.delete(fn);
+}
+
+interface ErrorBody {
+  error?: string;
+  code?: string;
+  fields?: { path: string; message: string }[];
+}
+
+/** Convierte una respuesta no válida en `ApiError` (mensaje propio en 503) y avisa de los problemas de sesión. */
+async function errorFrom(res: Response, fallback: string, notify: boolean): Promise<ApiError> {
+  const data = (await res.json().catch(() => null)) as ErrorBody | null;
+  const kind = classifyApiError(res.status, data?.code);
+  const message = kind === "no_ai" ? NO_AI_MESSAGE : (data?.error ?? fallback);
+  const err = new ApiError(message, res.status, data?.fields ?? [], data?.code);
+  if (notify && (kind === "login_required" || kind === "must_change_password")) issueListeners.forEach((fn) => fn(kind));
+  return err;
 }
 
 const FALLBACK = "No hemos podido generar el diseño, inténtalo de nuevo.";
@@ -79,8 +124,7 @@ async function postNdjson<E extends { type: string }>(path: string, body: unknow
   }
 
   if (!res.ok || !res.body) {
-    const data = (await res.json().catch(() => null)) as { error?: string; fields?: { path: string; message: string }[] } | null;
-    throw new ApiError(data?.error ?? opts.fallback, res.status, data?.fields ?? []);
+    throw await errorFrom(res, opts.fallback, true);
   }
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -190,15 +234,81 @@ export async function requestVariants(
   return { quota };
 }
 
-export async function fetchQuota(): Promise<QuotaInfo | null> {
+/** Convierte el cupo de /api/auth/me (`design`, `refine`, `variants`) en el formato plano de la interfaz. */
+export function toQuotaInfo(raw: unknown): QuotaInfo | null {
+  const q = raw as { design?: Partial<Quota>; refine?: Partial<Quota>; variants?: Partial<Quota> } | null;
+  const ok = (x?: Partial<Quota>): x is Quota => !!x && typeof x.limit === "number" && typeof x.remaining === "number";
+  if (!q || !ok(q.design)) return null;
+  const design = { limit: q.design.limit, remaining: q.design.remaining };
+  const pick = (x?: Partial<Quota>): Quota => (ok(x) ? { limit: x.limit, remaining: x.remaining } : design);
+  return { ...design, refine: pick(q.refine), variants: pick(q.variants) };
+}
+
+export interface SessionInfo {
+  username: string;
+  mustChangePassword: boolean;
+  tenantName: string;
+}
+
+interface SessionBody {
+  user?: { username?: unknown; mustChangePassword?: unknown };
+  tenant?: { name?: unknown };
+}
+
+/** Lee la sesión de la respuesta de login o de /me. */
+export function toSessionInfo(raw: unknown): SessionInfo | null {
+  const b = raw as SessionBody | null;
+  if (!b || typeof b.user?.username !== "string" || typeof b.tenant?.name !== "string") return null;
+  return { username: b.user.username, mustChangePassword: b.user.mustChangePassword === true, tenantName: b.tenant.name };
+}
+
+/** POST/GET JSON sencillo (sesión). No emite avisos de sesión: sus 401 son errores del propio formulario. */
+async function requestJson(method: "GET" | "POST", path: string, body?: unknown): Promise<unknown> {
+  let res: Response;
   try {
-    const res = await fetch("/api/quota", { credentials: "same-origin" });
+    res = await fetch(path, {
+      method,
+      headers: method === "POST" ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+      credentials: "same-origin",
+      body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+    });
+  } catch {
+    throw new ApiError(OFFLINE);
+  }
+  if (!res.ok) throw await errorFrom(res, SESSION_FALLBACK, false);
+  return res.json().catch(() => ({}));
+}
+
+const SESSION_FALLBACK = "No hemos podido completar la operación. Inténtalo de nuevo.";
+
+export async function login(username: string, password: string): Promise<SessionInfo> {
+  const info = toSessionInfo(await requestJson("POST", "/api/auth/login", { username, password }));
+  if (!info) throw new ApiError(SESSION_FALLBACK);
+  return info;
+}
+
+export async function logout(): Promise<void> {
+  await requestJson("POST", "/api/auth/logout").catch(() => undefined);
+}
+
+export async function changePassword(current: string, next: string): Promise<void> {
+  await requestJson("POST", "/api/auth/password", { current, next });
+}
+
+/** Sesión actual y cupos. `null` si no hay sesión (un 401 aquí es lo normal y no se notifica). */
+export async function fetchSession(): Promise<{ session: SessionInfo; quota: QuotaInfo | null } | null> {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } });
     if (!res.ok) return null;
-    const q = (await res.json()) as Partial<QuotaInfo>;
-    if (typeof q.limit !== "number" || typeof q.remaining !== "number") return null;
-    const fallback: Quota = { limit: q.limit, remaining: q.remaining };
-    return { limit: q.limit, remaining: q.remaining, refine: q.refine ?? fallback, variants: q.variants ?? fallback };
+    const body = (await res.json()) as unknown & { quota?: unknown };
+    const session = toSessionInfo(body);
+    return session ? { session, quota: toQuotaInfo(body.quota) } : null;
   } catch {
     return null;
   }
+}
+
+/** Cupos del día de la tienda con sesión (o `null`). */
+export async function fetchQuota(): Promise<QuotaInfo | null> {
+  return (await fetchSession())?.quota ?? null;
 }

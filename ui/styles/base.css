@@ -6,57 +6,7 @@
    (inyectadas en <head>); aquí se derivan el resto de tokens semánticos.
    ========================================================================== */
 
-:root {
-  --font-display: "Geologica Variable", "Instrument Sans Variable", system-ui, sans-serif;
-  --font-body: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-
-  /* Tokens semánticos derivados de la marca (fuente única: config/brand.ts). */
-  --c-surface-2: var(--c-surface-alt);
-  --c-ok: var(--c-success);
-  --c-warn: var(--c-warning);
-  --c-focus: var(--c-accent);
-  --c-ink-soft: color-mix(in srgb, var(--c-ink) 82%, var(--c-bg));
-  /* Bordes de controles: ≥ 3:1 sobre la superficie. */
-  --c-line-strong: #70757c;
-  --c-accent-rgb: 235 187 116;
-  --c-danger-soft: color-mix(in srgb, var(--c-danger) 14%, var(--c-surface));
-  --c-ok-soft: color-mix(in srgb, var(--c-ok) 13%, var(--c-surface));
-  --c-warn-soft: color-mix(in srgb, var(--c-warn) 14%, var(--c-surface));
-  /* Canto pulido: filo claro en el borde superior de las superficies. */
-  --c-edge: rgb(255 244 224 / 0.16);
-  --edge: inset 0 1px 0 rgb(255 244 224 / 0.09);
-
-  /* Escala tipográfica: 7 pasos con razón 1,2 anclados en 16 px.
-     Mínimo de interfaz 13,3 px; la lectura nunca baja de 16 px. */
-  --fs-xs: 0.8333rem;
-  --fs-base: 1rem;
-  --fs-md: 1.2rem;
-  --fs-lg: 1.44rem;
-  --fs-xl: clamp(1.73rem, 1.25rem + 1.9vw, 2.49rem);
-  --fs-2xl: clamp(2.49rem, 1.6rem + 3.4vw, 3.58rem);
-  --fs-display: clamp(2.6rem, 1.2rem + 4.9vw, 4.6rem);
-
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  /* Sombras sobre piedra oscura: con desplazamiento y desenfoque. */
-  --shadow-sm: 0 2px 4px rgb(0 0 0 / 0.35);
-  --shadow: 0 18px 36px -18px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.35);
-  --shadow-lg: 0 34px 64px -24px rgb(0 0 0 / 0.85), 0 4px 12px rgb(0 0 0 / 0.4);
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --tap: 44px;
-  /* Colores funcionales del plano (huecos y tomas); aparte de la paleta de marca. */
-  --c-plan-window: #6fb0d6;
-  --c-plan-water: #5aa6e0;
-  --c-plan-drain: #9aa1ab;
-  --c-plan-extraction: #e0a63d;
-  --header-h: 64px;
-  --container: 1180px;
-  --gutter: clamp(16px, 4vw, 32px);
-  /* Foco de teclado: halo de luz cálida. */
-  --focus: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-focus), 0 0 18px 3px rgb(var(--c-accent-rgb) / 0.32);
-  color-scheme: dark;
-}
+@import "./tokens.css";
 
 *,
 *::before,

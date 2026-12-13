@@ -7,12 +7,15 @@ import "./styles/workspace.css";
 import "./styles/floorplan.css";
 import "./styles/chat.css";
 import "./styles/editor.css";
+import "./styles/auth.css";
 
 import { brand } from "../config/brand";
 import type { KitchenDesign } from "../schema/design";
 import type { DesignRequest } from "../schema/request";
 import { ApiError, fetchQuota, requestDesign, type Quota, type QuotaInfo } from "./api";
 import type { ChatMessage } from "./components/chat";
+import { auth } from "./components/auth";
+import { createAuthFlow } from "./components/authFlow";
 import { h, prefersReducedMotion, qs } from "./dom";
 import { layoutPhrase } from "./components/labels";
 import { createProgressDialog } from "./components/progress";
@@ -101,6 +104,25 @@ function setupHeader() {
   onScroll();
 }
 
+/* ---------- Sesión de tienda ---------- */
+const authFlow = createAuthFlow(qs("[data-account]"));
+let lastAuthKey = "";
+auth.subscribe((s) => {
+  const key = `${s.status}:${s.mustChange}`;
+  if (key === lastAuthKey) return;
+  lastAuthKey = key;
+  if (s.status === "anon") {
+    quota = null;
+    workspace?.setQuota(null);
+  } else if (s.status === "user" && !s.mustChange) {
+    void fetchQuota().then((q) => {
+      if (!q || auth.get().status !== "user") return;
+      quota = q;
+      workspace?.setQuota(q);
+    });
+  }
+});
+
 /* ---------- Formulario ---------- */
 let saveTimer = 0;
 const wizard = createWizard(qs("[data-wizard]"), {
@@ -121,6 +143,9 @@ function mergeQuota(q: Quota): QuotaInfo {
 
 async function generate(req: DesignRequest, regenerate = false) {
   if (controller) return;
+  // El asistente ya se guarda en el navegador: pedir acceso no pierde ningún dato.
+  saveRequest(req);
+  if (!authFlow.require(() => void generate(req, regenerate))) return;
   controller = new AbortController();
   // «Otra propuesta» parte de la petición ya sincronizada con los cambios de Nova y de los acabados.
   if (regenerate) wizard.setRequest(req);
@@ -141,6 +166,9 @@ async function generate(req: DesignRequest, regenerate = false) {
   } catch (err) {
     if (controller.signal.aborted) {
       toast("Has cancelado el diseño. No se ha descontado de tus diseños del día.", "info");
+    } else if (err instanceof ApiError && (err.kind === "login_required" || err.kind === "must_change_password")) {
+      // El aviso de sesión ya abre el diálogo (api.ts): solo queda reanudar el diseño al terminar.
+      authFlow.defer(() => void generate(req, regenerate));
     } else if (err instanceof ApiError) {
       if (err.fields.length) {
         showLanding("#disenar");
@@ -268,5 +296,6 @@ setupReveal();
 setupLight();
 setupHeader();
 renderSavedBanner();
+void authFlow.init();
 qs("#designer-title").setAttribute("tabindex", "-1");
 if (location.hash === "#resultado") route();
