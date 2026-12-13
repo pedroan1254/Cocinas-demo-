@@ -40,9 +40,11 @@ cp .env.example .env
 
 Abre `.env` y decide el modo de trabajo:
 
-- **Modo demostración (sin coste):** deja `AI_API_KEY` vacía. En desarrollo la app usa un planificador por reglas. Es lo ideal para trabajar en la interfaz y en el visor 3D.
-- **Con IA real:** pon tu clave en `AI_API_KEY=` y deja `AI_MODEL=claude-sonnet-5-5`.
-- En desarrollo cambia `NODE_ENV=production` por `NODE_ENV=development`, o bórralo. En producción, `SESSION_SECRET` necesita 32 caracteres o más:
+- En desarrollo cambia `NODE_ENV=production` por `NODE_ENV=development`, o bórralo.
+- Pon `ADMIN_BOOTSTRAP_EMAIL` y `ADMIN_BOOTSTRAP_PASSWORD` (10 caracteres o más) para que se cree el primer admin al arrancar.
+- **Modo demostración (sin coste):** las tiendas sin clave de IA usan un planificador por reglas (activo por defecto fuera de producción). Es lo ideal para trabajar en la interfaz y en el visor 3D.
+- **Con IA real:** la clave ya no va en `.env`. Se guarda por tienda desde el panel `/admin` (ficha de la tienda → «Cuenta de IA»), cifrada con `DATA_ENCRYPTION_KEY`. `AI_MODEL=claude-sonnet-5-5` es el modelo por defecto.
+- En producción hacen falta `SESSION_SECRET` (32 caracteres o más) y `DATA_ENCRYPTION_KEY` (64 hex). Genera cada uno con:
   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 
 > `.env` no se sube nunca al repositorio: ya está en `.gitignore`.
@@ -59,11 +61,11 @@ En otra terminal:
 
 ```bash
 npm run typecheck  # debe terminar sin errores
-npm test           # debe decir: Tests 48 passed (o más)
+npm test           # debe decir: Tests 180 passed (o más)
 npm run build      # debe terminar con: [check:brand] ✓ ... sin referencias al proveedor
 ```
 
-Prueba en el navegador: rellena los 4 pasos, pulsa **Diseñar con Nova**, espera al visor 3D y prueba vistas, Noche, Medir, Abrir todo y la pestaña Acabados.
+Prueba en el navegador: entra en `/admin` con el admin, crea una tienda y apunta su contraseña. En la app pulsa **Acceder**, entra con la tienda (te pedirá una contraseña nueva), rellena los 4 pasos, pulsa **Diseñar con Nova** y prueba las cámaras, Luz de día, Medir, Abrir todo, Editar muebles, Ajustar con Nova, Variantes, Exportar y la pestaña Acabados.
 
 ---
 
@@ -104,6 +106,12 @@ El repositorio ya trae la configuración:
 
 ## 6. Estado actual
 
+**Tema «Piedra y luz»:** showroom oscuro con piedra veteada y acento ámbar LED en la landing, la app y el panel. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
+
+**Multi-tienda terminado:** acceso por tienda (cabecera «Acceder», cambio obligatorio de contraseña, menú de cuenta), clave de IA por tienda cifrada, cuotas y presupuesto por tienda, panel `/admin` con tiendas, consumo y actividad.
+
+**Editor manual terminado:** mover, cambiar, redimensionar, añadir y quitar muebles sobre la planta, con reglas en vivo en el navegador, selección desde el 3D y deshacer/rehacer. Los avisos se leen en lenguaje del cliente y tienen «Pedir a Nova que lo arregle».
+
 **Fase 2 terminada:** chat «Ajustar con Nova» (`/api/refine`, solo diseño de cocinas, respuestas siempre mediante herramientas y decididas por el servidor), tres variantes (`/api/variants`) con miniaturas, planta acotada (`ui/components/floorPlan.ts`) imprimible y en SVG, deshacer y rehacer, y persistencia del chat. Más de 100 tests.
 
 **Fase 1 terminada:** landing, asistente por pasos con validación y plano en vivo, `/api/design` con progreso, IA en el servidor con corrección automática, modo demostración, visor 3D completo, marca blanca con control en el build, 48 tests, Dockerfile y README.
@@ -124,11 +132,7 @@ El repositorio ya trae la configuración:
 
 ## 7. Hoja de ruta: encargos listos para dar a Opus
 
-### Siguiente: editor manual de muebles (sin IA)
-
-Encargo para Opus: «Implementa el editor manual sobre la planta acotada: seleccionar un mueble (clic, toque o teclado), arrastrarlo a lo largo de su tramo para reordenar, cambiar su tipo y su ancho entre las medidas estándar, añadir y quitar módulos y altos, con el relleno del tramo ajustado solo. Ejecuta `validation/` en el navegador para avisar en vivo de las reglas, integra todo en deshacer y rehacer, sincroniza la vista 3D (y la selección desde el 3D) y guarda el diseño. Sin llamadas a la IA. Reparte entre agentes programador y lanza qa al terminar.»
-
-### Fase 3: PDF, despiece, presupuesto y contacto
+### Siguiente: fase 3 (PDF, despiece, presupuesto y contacto)
 
 1. **PDF** con portada de marca, vistas 3D, planta acotada, despiece y el aviso de IA. Nombre del archivo: `brand.fileSlug`.
 2. **Despiece** de módulos con medidas, frentes, tiradores y electrodomésticos.
@@ -143,7 +147,9 @@ Encargo para Opus: «Implementa el editor manual sobre la planta acotada: selecc
 | --- | --- |
 | `npm run build` falla en `check:brand` | Algo del cliente importa código del servidor o menciona al proveedor. El mensaje indica el archivo y el fragmento. |
 | `SESSION_SECRET debe tener al menos 32 caracteres` | Estás con `NODE_ENV=production`: pon un secreto largo o usa `development` en local. |
-| «Falta AI_API_KEY» al arrancar | En producción hace falta la clave, o pon `AI_DEMO_MODE=true`. |
+| «Tu tienda todavía no tiene el diseñador activado» | La tienda no tiene clave de IA y el modo demostración está apagado (producción). Añade la clave en `/admin` o pon `AI_DEMO_MODE=true`. |
+| Al arrancar falta `DATA_ENCRYPTION_KEY` | En producción es obligatoria: 64 caracteres hex. |
+| «Inicia sesión para diseñar tu cocina» | Hay que entrar como tienda con «Acceder». |
 | Error 429 al generar | Has llegado a los límites de uso. Súbelos en `.env` (`LIMIT_*`) para desarrollo. |
 | El visor 3D no aparece | El navegador no tiene WebGL activo. Prueba con Chrome o Edge actualizados. |
 | Puerto ocupado | Cambia `PORT` en `.env` (API) o el puerto de Vite en `vite.config.ts`. |

@@ -1,14 +1,14 @@
 # [MARCA] Cocinas: diseño de cocinas con IA en 3D
 
-Aplicación web de marca blanca. El cliente introduce las medidas reales de su cocina, **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación, y el resultado se ve en un visor 3D interactivo: se puede girar, abrir puertas y cajones, medir, cambiar entre día y noche y probar acabados al instante.
+Aplicación web de marca blanca para **tiendas de cocinas**. La tienda introduce las medidas reales de la cocina de su cliente, **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación, y el resultado se ve en un visor 3D interactivo: se puede girar, abrir puertas y cajones, medir, encender la luz de día y probar acabados al instante. Después se ajusta hablando con Nova o moviendo los muebles a mano.
 
-> Estado: **fase 1 (MVP) completa**: formulario por pasos, IA en el servidor, visor 3D y marca blanca. Las fases 2 y 3 están al final de este documento.
+> Estado: **fases 1 y 2 completas**, editor manual de muebles, acceso por tienda con panel de administración y tema visual «Piedra y luz» (ver `DESIGN.md`). La fase 3 (PDF, despiece y presupuesto) está al final de este documento.
 
 ---
 
 ## 1. Puesta en marcha rápida
 
-Requisitos: **Node 20.19 o superior** (recomendado Node 22) y npm.
+Requisitos: **Node 22.13 o superior** (usa `node:sqlite`) y npm.
 
 ```bash
 npm install
@@ -16,6 +16,8 @@ npm run dev          # http://localhost:5173
 ```
 
 Sin clave de IA, la app arranca en **modo demostración**: un planificador por reglas, sin coste, genera los diseños. Sirve para probar el flujo completo, enseñar la app y desarrollar la interfaz.
+
+Para diseñar hay que entrar como tienda («Acceder», arriba a la derecha). En local, crea un admin (`ADMIN_BOOTSTRAP_EMAIL` y `ADMIN_BOOTSTRAP_PASSWORD` en `.env`, o `npm run admin:create`), entra en `http://localhost:5173/admin`, da de alta una tienda y usa su usuario en la app. El primer acceso de la tienda pide cambiar la contraseña.
 
 | Comando | Qué hace |
 | --- | --- |
@@ -108,7 +110,9 @@ La clave nunca llega al navegador ni al repositorio: si alguna vez se expone, re
 
 ## Panel de administración y tiendas
 
-Los clientes son **tiendas de cocinas**. Cada tienda tiene un usuario con contraseña para entrar en la app y **su propia clave de IA** (con la que paga su consumo). La landing es pública; para diseñar hay que iniciar sesión como tienda. Los admins internos gestionan todo desde `/api/admin/*` (el frontend del panel lo consume).
+Los clientes son **tiendas de cocinas**. Cada tienda tiene un usuario con contraseña para entrar en la app y **su propia clave de IA** (con la que paga su consumo). Todas ven la marca [MARCA]. La landing es pública; para diseñar hay que iniciar sesión como tienda con el botón «Acceder» de la cabecera (si la sesión caduca a mitad de un diseño, se pide de nuevo sin perder los datos del asistente).
+
+Los admins internos usan el panel en **`/admin`** (no indexable): lista de tiendas con uso del día y coste del mes, alta y edición, contraseña, suspender o activar, clave de IA (guardar, probar, quitar), consumo por día y registro de actividad. El panel consume `/api/admin/*`.
 
 **Datos:** SQLite con `node:sqlite` (Node 22.13+, sin dependencias nativas) en `DATA_DIR/app.db`. Las migraciones se aplican solas al arrancar (tabla `schema_version`). El aviso experimental de Node se silencia en `npm start` y en el Dockerfile.
 
@@ -169,10 +173,10 @@ npm run build
 NODE_ENV=production npm start      # lee .env si existe
 ```
 
-Ponlo detrás de un proxy inverso con HTTPS (Nginx, Caddy, un balanceador o Cloudflare), con `TRUST_PROXY=1`. Si usas Nginx, desactiva el búfer en `/api/design` para que el progreso llegue en directo:
+Ponlo detrás de un proxy inverso con HTTPS (Nginx, Caddy, un balanceador o Cloudflare), con `TRUST_PROXY=1`. Si usas Nginx, desactiva el búfer en las rutas que transmiten progreso (`/api/design`, `/api/refine` y `/api/variants`) para que lleguen en directo:
 
 ```nginx
-location /api/design {
+location ~ ^/api/(design|refine|variants)$ {
   proxy_pass http://127.0.0.1:8787;
   proxy_buffering off;
   proxy_read_timeout 300s;
@@ -218,8 +222,16 @@ api/         Servidor Express: rutas, sesión, cuotas, registro de uso y servici
              bucle de corrección y planificador por reglas del modo demostración
 renderer/    Renderizador propio: layout.ts (JSON → piezas, sin Three.js y testeable),
              builder.ts, materials.ts, textures.ts y viewer.ts (Three.js)
-ui/          Interfaz: asistente por pasos, plano en vivo, progreso, espacio de trabajo 3D
-tests/       Vitest: reglas, renderer con 3 cocinas de ejemplo y API con un modelo falso
+  db/        SQLite (node:sqlite): migraciones, tiendas, usuarios, uso y registro de actividad
+  auth/      Sesiones con cookie httpOnly y bloqueo de intentos de acceso
+  routes/    /api/auth (tiendas), /api/admin (panel) y contexto compartido
+  security/  Contraseñas (scrypt) y cifrado de claves de IA (AES-256-GCM)
+ui/          Interfaz: landing, acceso de tiendas, asistente por pasos, plano en vivo, progreso,
+             espacio de trabajo 3D, chat con Nova, variantes y planta acotada
+  editor/    Editor manual sobre la planta (operaciones puras + validación en el navegador)
+  admin/     Panel de administración (admin.html)
+  styles/    tokens.css (tokens comunes) y una hoja por zona
+tests/       Vitest: reglas, renderer, editor, API, acceso, admin y multi-tienda
 scripts/     Control de marca del build y generador de la imagen OG
 ```
 
@@ -232,9 +244,9 @@ scripts/     Control de marca del build y generador de la imagen OG
 5. Si hay errores concretos, se devuelven a la IA para que corrija (máximo 2 reintentos). Si persisten, se entrega el mejor intento con sus avisos.
 6. El navegador construye la escena con el renderizador propio, de forma determinista a partir del JSON.
 
-**Visor 3D.** Geometría redondeada, materiales PBR, mapa de entorno, sombras suaves y sombra de contacto, texturas procedurales (madera, mármol, piedra, terrazo, azulejo), modo día/noche con LED y colgantes, puertas, cajones, horno y nevera que se abren al tocarlos, modo medir, vistas 3D, frontal y en planta, y paredes que se ocultan cuando la cámara queda por fuera (vista de maqueta). Para el rendimiento en móvil: render bajo demanda, densidad de píxeles limitada a 2, mallas instanciadas, geometría en caché y carga diferida del visor (Three.js no se descarga hasta que hay un diseño).
+**Visor 3D.** Geometría redondeada, materiales PBR, mapa de entorno, sombras suaves y sombra de contacto, texturas procedurales (madera, mármol, piedra, terrazo, azulejo), modo «Showroom» (fondo grafito con LED bajo muebles) y «Luz de día», puertas, cajones, horno y nevera que se abren al tocarlos, modo medir, cámaras en perspectiva, frontal y cenital, y paredes que se ocultan cuando la cámara queda por fuera (vista de maqueta). Para el rendimiento en móvil: render bajo demanda, densidad de píxeles limitada a 2, mallas instanciadas, geometría en caché y carga diferida del visor (Three.js no se descarga hasta que hay un diseño).
 
-**Costes y abuso.** Límites diarios por sesión (cookie firmada) y por IP, límite de ráfaga por minuto, validación estricta en el servidor, cuerpo máximo de 64 KB, tiempos máximos y reintentos con espera exponencial. Los diseños fallidos o cancelados no consumen cuota. Cada diseño queda registrado en `logs/usage.jsonl` con tokens, intentos, duración y coste estimado.
+**Costes y abuso.** Límites diarios y presupuesto mensual por tienda (editables en el panel), límite de ráfaga por minuto e IP, validación estricta en el servidor, cuerpo máximo de 64 KB, tiempos máximos y reintentos con espera exponencial. Los diseños fallidos o cancelados no consumen cuota. Cada diseño queda registrado en `logs/usage.jsonl` con tokens, intentos, duración y coste estimado.
 
 > Las cuotas se guardan en memoria: con varias instancias del servidor, cada una cuenta por separado. Para escalar horizontalmente, cambia `QuotaStore` por una implementación con Redis.
 
@@ -254,6 +266,8 @@ scripts/     Control de marca del build y generador de la imagen OG
 
 **Fase 2 (hecha).** Chat de ajustes con Nova limitado al diseño de la cocina (`/api/refine`), tres variantes por diseño (`/api/variants`: equilibrada, más almacenaje y más encimera libre), planta acotada en 2D imprimible y descargable en SVG, deshacer y rehacer, y persistencia del diseño y del chat.
 
-**Siguiente: editor manual.** Mover, cambiar, redimensionar, añadir y quitar muebles con el ratón o el dedo sobre la planta (y seleccionar en 3D), con el motor de reglas ejecutándose en el navegador: cambios instantáneos y sin coste de IA.
+**Editor manual (hecho).** Mover, cambiar, redimensionar, añadir y quitar muebles con el ratón, el dedo o el teclado sobre la planta (y seleccionar en 3D), con el motor de reglas ejecutándose en el navegador: cambios instantáneos y sin coste de IA.
+
+**Multi-tienda (hecho).** Acceso por tienda con usuario y contraseña, clave de IA propia cifrada, cuotas y presupuesto por tienda, panel de administración en `/admin`.
 
 **Fase 3.** Exportación a PDF (con el aviso de IA) y JSON, despiece de módulos, presupuesto orientativo por partidas y formulario «Pedir presupuesto» con envío al comercial.
