@@ -6,6 +6,7 @@ import { requestRefine, type QuotaInfo, type RefineResult } from "../api";
 import { formatNumber, h, prefersReducedMotion, svgIcon } from "../dom";
 import { ICONS } from "../icons";
 import { createEditor } from "../editor";
+import { createExportMenu } from "./exportMenu";
 import { createChat, type ChatMessage } from "./chat";
 import { segmented, setRadioValue, swatchGroup } from "./fields";
 import { floorPlanElement, floorPlanLegend, floorPlanSvg } from "./floorPlan";
@@ -72,13 +73,18 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const redoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Rehacer", title: "Rehacer (Ctrl+Mayús+Z)", disabled: true, onclick: () => redo() }, svgIcon(ICONS.redo), h("span", { class: "ws-bar__label" }, "Rehacer"));
   const variantsBtn = h(
     "button",
-    { type: "button", class: "btn btn--soft btn--sm", "aria-label": "Ver 3 variantes", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
+    { type: "button", class: "btn btn--primary btn--sm", "aria-label": "Ver 3 variantes", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
     svgIcon(ICONS.layers),
     h("span", { class: "ws-bar__label ws-bar__long" }, "Ver 3 variantes"),
     h("span", { class: "ws-bar__label ws-bar__short" }, "Variantes"),
   );
   const regenBtn = actionBtn(ICONS.refresh, "Otra propuesta", () => opts.onRegenerate());
-  const pngBtn = actionBtn(ICONS.download, "Imagen", () => downloadPng());
+  // Salidas del diseño en un único menú. La imagen sale del visor 3D; el plano y la impresión, de la planta.
+  const exportMenu = createExportMenu([
+    { id: "png", label: "Imagen de la vista 3D (PNG)", icon: ICONS.download, run: () => downloadPng() },
+    { id: "svg", label: "Plano acotado (SVG)", icon: ICONS.plan, run: () => downloadSvg() },
+    { id: "print", label: "Imprimir plano", icon: ICONS.printer, run: () => printPlan() },
+  ]);
   const bar = h(
     "div",
     { class: "ws-bar" },
@@ -91,7 +97,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       h("div", { class: "ws-bar__group", role: "group", "aria-label": "Deshacer y rehacer" }, undoBtn, redoBtn),
       variantsBtn,
       regenBtn,
-      pngBtn,
+      exportMenu.el,
     ),
   );
 
@@ -136,7 +142,14 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const measureStatus = h("p", { class: "ws-measure-status", role: "status", hidden: true });
 
   const viewButtons = new Map<ViewPreset, HTMLButtonElement>();
-  const viewBtn = (preset: ViewPreset, label: string, icon: string) => {
+  /** Cámaras del visor 3D. La vista «Planta acotada» (SVG) se elige arriba, en el conmutador del escenario. */
+  const CAMERAS: Record<ViewPreset, { label: string; icon: string; announce: string }> = {
+    perspective: { label: "Perspectiva", icon: ICONS.cube, announce: "Cámara en perspectiva" },
+    front: { label: "Frontal", icon: ICONS.front, announce: "Cámara frontal" },
+    top: { label: "Cenital", icon: ICONS.top, announce: "Cámara cenital" },
+  };
+  const viewBtn = (preset: ViewPreset) => {
+    const { label, icon } = CAMERAS[preset];
     const b = h("button", { type: "button", class: "tool", "aria-pressed": preset === "perspective" ? "true" : "false", onclick: () => setView(preset) }, svgIcon(icon), h("span", { class: "tool__label" }, label));
     viewButtons.set(preset, b);
     return b;
@@ -147,7 +160,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const toolbar = h(
     "div",
     { class: "ws-toolbar", role: "toolbar", "aria-label": "Herramientas del visor" },
-    h("div", { class: "ws-toolbar__group", role: "group", "aria-label": "Vista" }, viewBtn("perspective", "3D", ICONS.cube), viewBtn("front", "Frontal", ICONS.front), viewBtn("top", "Planta", ICONS.top)),
+    h("div", { class: "ws-toolbar__group", role: "group", "aria-label": "Cámara" }, viewBtn("perspective"), viewBtn("front"), viewBtn("top")),
     h("div", { class: "ws-toolbar__group" }, nightBtn, measureBtn, openBtn),
   );
   const defaultHint = "Arrastra para girar · Toca puertas y cajones para abrirlos";
@@ -173,17 +186,11 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   };
   const mode3dBtn = modeBtn("3d", "3D", ICONS.cube);
   const modePlanBtn = modeBtn("plan", "Planta acotada", ICONS.plan);
-  const planActions = h(
-    "div",
-    { class: "ws-stagebar__actions", hidden: true },
-    h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => printPlan() }, svgIcon(ICONS.printer), h("span", {}, "Imprimir planta")),
-    h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => downloadSvg() }, svgIcon(ICONS.download), h("span", {}, "Descargar SVG")),
-  );
   const stagebar = h(
     "div",
     { class: "ws-stagebar" },
     h("div", { class: "view-switch", role: "group", "aria-label": "Vista del escenario" }, mode3dBtn, modePlanBtn),
-    h("div", { class: "ws-stagebar__tools" }, editor.toggleBtn, planActions),
+    h("div", { class: "ws-stagebar__tools" }, editor.toggleBtn),
   );
   const stage = h("div", { class: "ws-stage", "data-mode": "3d" }, stagebar, editor.bar, h("div", { class: "ws-stage__body" }, view3d, view2d), editor.inspector);
   // En móvil y tablet el inspector es una hoja fija: la planta deja ese hueco libre y la selección se desplaza por encima.
@@ -289,7 +296,38 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   });
 
   /* ---------- Contenido del panel ---------- */
+  /** Botones «Pedir a Nova que lo arregle» del panel de avisos; se bloquean con Nova trabajando o sin ajustes en el cupo. */
+  let fixButtons: HTMLButtonElement[] = [];
+  /**
+   * Deja la petición preparada en el chat en vez de enviarla: cada ajuste gasta un cupo diario y
+   * puede mover muebles, así que el cliente la revisa (o la edita) y la envía con Intro.
+   */
+  function askNovaToFix(warning: string) {
+    if (chatBusy || (quota != null && quota.refine.remaining <= 0)) return;
+    selectTab(1);
+    chat.prefill(`Arregla este aviso de mi cocina: «${warning}»`);
+    opts.announce(`Petición preparada. Pulsa Intro para enviarla a ${brand.assistant.name}.`);
+  }
+  function fixButton(warning: string) {
+    const b = h(
+      "button",
+      { type: "button", class: "btn btn--ghost btn--xs notice-box__fix", "aria-label": `Pedir a ${brand.assistant.name} que lo arregle: ${warning}`, onclick: () => askNovaToFix(warning) },
+      svgIcon(ICONS.chat),
+      h("span", {}, `Pedir a ${brand.assistant.name} que lo arregle`),
+    );
+    fixButtons.push(b);
+    return b;
+  }
+  function refreshFixButtons() {
+    const out = quota != null && quota.refine.remaining <= 0;
+    for (const b of fixButtons) {
+      b.disabled = chatBusy || out;
+      b.title = out ? "Has agotado los ajustes de hoy." : chatBusy ? `Espera a que ${brand.assistant.name} termine.` : "";
+    }
+  }
+
   function renderDesignTab(d: KitchenDesign) {
+    fixButtons = [];
     const warnings = [...new Set([...d.notes.warnings, ...d.issues.map((i) => i.message)])];
     const errorsCount = d.issues.filter((i) => i.severity === "error").length;
     const runs = d.runs;
@@ -353,7 +391,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
             "div",
             { class: `notice-box${errorsCount ? " notice-box--error" : ""}` },
             h("p", { class: "notice-box__title" }, svgIcon(ICONS.alert), errorsCount ? "Revisa estos puntos con un profesional" : "A tener en cuenta"),
-            h("ul", {}, ...warnings.map((w) => h("li", {}, w))),
+            h("ul", {}, ...warnings.map((w) => h("li", {}, h("span", {}, w), fixButton(w)))),
           )
         : h("p", { class: "ok-box" }, svgIcon(ICONS.check), "Cumple todas las reglas de medidas y ergonomía que comprobamos."),
       h("h2", { class: "panel-title" }, "Resumen"),
@@ -443,7 +481,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   function setView(p: ViewPreset) {
     viewer?.setView(p);
     viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === p)));
-    opts.announce(p === "top" ? "Vista en planta" : p === "front" ? "Vista frontal" : "Vista 3D");
+    opts.announce(CAMERAS[p].announce);
   }
 
   function toggleNight() {
@@ -577,12 +615,12 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       openBtn.querySelector(".tool__label")!.textContent = "Abrir todo";
       if (measureOn) toggleMeasure(false);
       toolbar.hidden = false;
-      pngBtn.disabled = false;
+      exportMenu.setEnabled("png", true);
     } catch {
       fallback.hidden = false;
       toolbar.hidden = true;
       hint.hidden = true;
-      pngBtn.disabled = true;
+      exportMenu.setEnabled("png", false);
     } finally {
       skeleton.hidden = true;
     }
@@ -625,6 +663,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     for (const b of [undoBtn, redoBtn]) {
       if (b.disabled && document.activeElement === b) title.focus({ preventScroll: true });
     }
+    refreshFixButtons();
     editor.setLocked(chatBusy);
     chat.setUndoState(rev, history.canUndo && !chatBusy);
   }
@@ -677,8 +716,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     stage.dataset.mode = next;
     view3d.hidden = plan;
     view2d.hidden = !plan;
-    planActions.hidden = !plan;
-    pngBtn.hidden = plan;
+    exportMenu.setVisible("png", !plan);
     mode3dBtn.setAttribute("aria-pressed", String(!plan));
     modePlanBtn.setAttribute("aria-pressed", String(plan));
     if (plan) {

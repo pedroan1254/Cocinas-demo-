@@ -148,14 +148,14 @@ export function createVariantsDialog(opts: VariantsDialogOptions) {
       let text = "";
       let sameAsCurrent = false;
       if (sig === current) {
-        text = "Igual que tu diseño actual";
+        text = "Coincide con tu diseño actual";
         sameAsCurrent = true;
       } else {
         const j = cards.findIndex((o, k) => k < i && o.design && layoutSignature(o.design) === sig);
         if (j >= 0) text = `Coincide con ${cards[j]!.label.textContent}`;
       }
       c.note.hidden = !text;
-      c.note.textContent = text;
+      c.note.replaceChildren(...(text ? [svgIcon(ICONS.info), text] : []));
       if (sameAsCurrent) {
         c.action.replaceChildren(h("button", { type: "button", class: "btn btn--ghost btn--sm", disabled: true }, "Es tu diseño actual"));
       }

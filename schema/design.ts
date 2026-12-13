@@ -193,6 +193,8 @@ export const DesignIssueSchema = z.object({
   code: z.string(),
   severity: z.enum(["error", "warning"]),
   message: z.string(),
+  /** Id del módulo o mueble alto afectado (solo para seleccionarlo en el editor; no se muestra). */
+  target: z.string().max(64).optional(),
 });
 export type DesignIssue = z.infer<typeof DesignIssueSchema>;
 

@@ -307,6 +307,82 @@ input[type="number"],
   padding: 0;
 }
 
+/* ---------- Menú desplegable (cuenta, exportar) ---------- */
+.menu {
+  position: relative;
+}
+.menu__chevron {
+  width: 1em;
+  height: 1em;
+  transition: transform 0.2s var(--ease-out);
+}
+.menu__trigger[aria-expanded="true"] .menu__chevron {
+  transform: rotate(180deg);
+}
+.menu__trigger[aria-expanded="true"] {
+  border-color: var(--c-accent);
+  background: var(--c-surface-2);
+}
+.menu__panel[hidden] {
+  display: none;
+}
+.menu__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  min-width: 220px;
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: 8px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-top-color: var(--c-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--edge), var(--shadow-lg);
+  animation: menu-in 0.18s var(--ease-out);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--c-ink);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.menu__item .icon {
+  color: var(--c-ink-muted);
+}
+.menu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.menu__item:hover:not(:disabled) {
+  background: var(--c-surface-2);
+}
+.menu__item:hover .icon {
+  color: var(--c-accent);
+}
+
 /* ---------- Cabecera ---------- */
 .site-header {
   position: sticky;
@@ -373,6 +449,7 @@ input[type="number"],
   text-decoration: none;
   font-size: var(--fs-base);
   font-weight: 500;
+  white-space: nowrap;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   transition: color 0.2s;
@@ -503,16 +580,31 @@ body.is-workspace .site-footer {
   margin-top: 0.1em;
 }
 
+/* Avisos: arriba a la derecha, bajo la cabecera, para no tapar la barra del visor (abajo) ni el chat.
+   En móvil ocupan el ancho útil. Con popover pasan a la capa superior y se ven sobre un diálogo modal. */
 .toasts {
   position: fixed;
   z-index: 80;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(560px, calc(100vw - 24px));
+  inset: calc(var(--header-h) + 12px) max(16px, env(safe-area-inset-right)) auto auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  width: min(420px, calc(100vw - 32px));
   display: grid;
   gap: 8px;
   pointer-events: none;
+}
+.toasts[popover]:not(:popover-open) {
+  display: none;
+}
+@media (max-width: 640px) {
+  .toasts {
+    inset: calc(var(--header-h) + 8px) 12px auto 12px;
+    width: auto;
+  }
 }
 .toast {
   pointer-events: auto;

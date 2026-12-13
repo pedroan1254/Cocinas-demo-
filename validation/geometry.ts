@@ -34,6 +34,14 @@ export const WALL_NAMES: Record<WallId, string> = {
   D: "pared D (izquierda)",
 };
 
+/** Nombres de pared para el cliente (sin letras internas). Con artículo: «la pared del fondo». */
+export const WALL_LABELS: Record<WallId, string> = {
+  A: "pared del fondo",
+  B: "pared de la derecha",
+  C: "pared de enfrente",
+  D: "pared de la izquierda",
+};
+
 export function nextWall(w: WallId): WallId {
   return WALL_ORDER[(WALL_ORDER.indexOf(w) + 1) % 4]!;
 }

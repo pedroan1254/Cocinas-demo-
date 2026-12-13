@@ -239,10 +239,20 @@
 .chat__chips {
   display: flex;
   gap: 8px;
-  padding: 10px 14px 2px;
+  padding: 10px 14px 6px;
   overflow-x: auto;
   scrollbar-width: thin;
   flex: none;
+}
+/* Borde difuminado solo en el lado donde queda contenido por ver (lo marca chat.ts al desplazar). */
+.chat__chips.has-more-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+.chat__chips.has-more-start {
+  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+.chat__chips.has-more-start.has-more-end {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
 .chip {
   flex: none;
@@ -518,10 +528,19 @@
   justify-self: start;
   padding: 3px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--c-highlight) 12%, var(--c-surface));
-  color: var(--c-highlight);
-  font-size: 0.78rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  color: var(--c-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.variant-card__note .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 .variant-card__facts {
   display: grid;

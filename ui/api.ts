@@ -295,7 +295,7 @@ export async function changePassword(current: string, next: string): Promise<voi
   await requestJson("POST", "/api/auth/password", { current, next });
 }
 
-/** Sesión actual y cupos. `null` si no hay sesión (un 401 aquí es lo normal y no se notifica). */
+/** Sesión actual y cupos. `null` si no hay sesión (el servidor responde 200 con `user: null`). */
 export async function fetchSession(): Promise<{ session: SessionInfo; quota: QuotaInfo | null } | null> {
   try {
     const res = await fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } });

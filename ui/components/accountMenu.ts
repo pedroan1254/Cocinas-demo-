@@ -1,6 +1,7 @@
 import { h, svgIcon } from "../dom";
 import { ICONS } from "../icons";
 import type { AuthState, AuthStore } from "./auth";
+import { disclosure, type Disclosure } from "./disclosure";
 
 export interface AccountMenuOpts {
   store: AuthStore;
@@ -14,25 +15,10 @@ export interface AccountMenuOpts {
  * tienda con un menú desplegable (patrón de divulgación: botón con aria-expanded).
  */
 export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
-  let open = false;
-  let trigger: HTMLButtonElement | null = null;
-  let panel: HTMLElement | null = null;
-
-  const close = (restoreFocus: boolean) => {
-    if (!open) return;
-    open = false;
-    panel?.setAttribute("hidden", "");
-    trigger?.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", onOutside, true);
-    if (restoreFocus) trigger?.focus();
-  };
-  function onOutside(e: Event) {
-    if (!host.contains(e.target as Node)) close(false);
-  }
+  let menu: Disclosure | null = null;
 
   function renderAnon() {
-    trigger = null;
-    panel = null;
+    menu = null;
     host.replaceChildren(h("button", { type: "button", class: "btn btn--ghost btn--sm account__login", onclick: opts.onLogin }, svgIcon(ICONS.user), h("span", {}, "Acceder")));
   }
 
@@ -46,9 +32,9 @@ export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
           "button",
           {
             type: "button",
-            class: "account__item",
+            class: "menu__item",
             onclick: () => {
-              close(false);
+              menu?.close();
               action();
             },
           },
@@ -56,44 +42,24 @@ export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
           h("span", {}, label),
         ),
       );
-    panel = h("div", { class: "account__panel", id: menuId, hidden: true }, h("p", { class: "account__who" }, h("strong", { class: "account__tenant" }, state.tenantName), h("span", {}, h("span", { class: "sr-only" }, "Usuario: "), state.username)), h("ul", { class: "account__list", role: "list" }, item("Cambiar contraseña", ICONS.key, opts.onChangePassword), item("Salir", ICONS.logout, opts.onSignOut)));
-    trigger = h(
+    const panel = h("div", { class: "menu__panel", id: menuId, hidden: true }, h("p", { class: "account__who" }, h("strong", { class: "account__tenant" }, state.tenantName), h("span", {}, h("span", { class: "sr-only" }, "Usuario: "), state.username)), h("ul", { class: "menu__list", role: "list" }, item("Cambiar contraseña", ICONS.key, opts.onChangePassword), item("Salir", ICONS.logout, opts.onSignOut)));
+    const trigger = h(
       "button",
-      { type: "button", class: "btn btn--ghost btn--sm account__trigger", "aria-expanded": "false", "aria-controls": menuId, "aria-haspopup": "true" },
+      { type: "button", class: "btn btn--ghost btn--sm account__trigger menu__trigger", "aria-expanded": "false", "aria-controls": menuId, "aria-haspopup": "true" },
       svgIcon(ICONS.user),
       h("span", { class: "account__name" }, state.tenantName),
-      svgIcon(ICONS.chevron, "icon account__chevron"),
+      svgIcon(ICONS.chevron, "icon menu__chevron"),
     );
-    trigger.addEventListener("click", () => {
-      if (open) return close(true);
-      open = true;
-      panel!.removeAttribute("hidden");
-      trigger!.setAttribute("aria-expanded", "true");
-      document.addEventListener("pointerdown", onOutside, true);
-      panel!.querySelector<HTMLButtonElement>("button")?.focus();
-    });
-    host.replaceChildren(h("div", { class: "account" }, trigger, panel));
+    const wrap = h("div", { class: "account menu" }, trigger, panel);
+    menu = disclosure(wrap, trigger, panel);
+    host.replaceChildren(wrap);
   }
 
-  host.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && open) {
-      e.preventDefault();
-      e.stopPropagation();
-      close(true);
-    }
-  });
-  // Si el foco sale del menú con el teclado, se cierra.
-  host.addEventListener("focusout", (e) => {
-    const to = e.relatedTarget as Node | null;
-    if (open && to && !host.contains(to)) close(false);
-  });
-
   const render = (state: AuthState) => {
-    close(false);
+    menu?.close();
     if (state.status === "user") renderUser(state);
     else renderAnon();
   };
-  render(opts.store.get());
   // Mientras no se sabe si hay sesión no se muestra «Acceder» (evita un parpadeo).
   const sync = (state: AuthState) => {
     host.hidden = state.status === "unknown";

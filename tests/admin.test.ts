@@ -149,7 +149,7 @@ describe("panel de administración", () => {
     const t = await loginAsTenant(srv, { username: "reset1" });
     const r = await a("POST", `/tenants/${t.tenant.id}/password`, {});
     expect(r.json.generatedPassword).toHaveLength(14);
-    expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", t.cookie)).json.user).toBeNull();
     expect((await srv.post("/api/auth/login", { username: "reset1", password: TEST_PASSWORD }, "")).res.status).toBe(401);
     const login = await srv.post("/api/auth/login", { username: "reset1", password: r.json.generatedPassword }, "");
     expect(login.json.user.mustChangePassword).toBe(true);

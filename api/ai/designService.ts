@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { KitchenDesign } from "../../schema/design";
 import type { DesignRequest } from "../../schema/request";
-import { normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
+import { issueForModel, normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
 import { sanitizeNotes } from "../sanitize";
 import { AiLayoutSchema, assembleDesign } from "./layout";
 import { addUsage, emptyUsage, type LayoutModel, type TokenUsage } from "./model";
@@ -76,7 +76,7 @@ export async function runDesign(
     if (!best || report.score < best.report.score) best = { design, report };
     if (report.errors.length === 0) break;
     failures.push(`rules: ${report.errors.map((e) => e.code).join(",")}`);
-    if (attempt < opts.maxRetries) session.reject(report.errors.map((e) => e.message));
+    if (attempt < opts.maxRetries) session.reject(report.errors.map(issueForModel));
   }
 
   if (!best) throw new DesignFailure(failures.join("; ") || "no-proposal", usage, attempt);

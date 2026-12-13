@@ -31,7 +31,7 @@ export interface ChatOptions {
   announce: (msg: string) => void;
 }
 
-const SUGGESTIONS = ["Encimera negra", "Horno en columna", "Más almacenaje", "¿Cabe una isla?", "Frentes de madera"];
+export const CHAT_SUGGESTIONS = ["Encimera negra", "Cajones en vez de puertas", "Más encimera libre", "Frentes de madera", "Sin tiradores"];
 
 const STEP_TEXT: Record<ProgressStep, string> = {
   analyzing: `${brand.assistant.name} está pensando…`,
@@ -69,9 +69,25 @@ export function createChat(opts: ChatOptions) {
     h("div", { class: "chat-bubble chat-bubble--nova" }, h("span", { class: "chat-dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), typingText),
   );
   const chips = h("div", { class: "chat__chips", role: "group", "aria-label": "Sugerencias" });
-  for (const text of SUGGESTIONS) {
+  for (const text of CHAT_SUGGESTIONS) {
     chips.append(h("button", { type: "button", class: "chip", onclick: () => void submit(text) }, text));
   }
+  // Degradado en el borde con más contenido; con el teclado, las flechas pasan de una sugerencia a otra.
+  const updateChipsFade = () => {
+    const max = chips.scrollWidth - chips.clientWidth;
+    chips.classList.toggle("has-more-start", max > 1 && chips.scrollLeft > 1);
+    chips.classList.toggle("has-more-end", max > 1 && chips.scrollLeft < max - 1);
+  };
+  chips.addEventListener("scroll", updateChipsFade, { passive: true });
+  new ResizeObserver(updateChipsFade).observe(chips);
+  chips.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const all = [...chips.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    e.preventDefault();
+    all[Math.min(all.length - 1, Math.max(0, at + (e.key === "ArrowRight" ? 1 : -1)))]!.focus();
+  });
 
   const textarea = h("textarea", {
     id: inputId,
@@ -374,6 +390,13 @@ export function createChat(opts: ChatOptions) {
     },
     focusInput() {
       textarea.focus();
+    },
+    /** Deja una petición preparada en el campo (sin enviarla) y lleva el foco allí. */
+    prefill(text: string) {
+      textarea.value = text.slice(0, CHAT_MAX_CHARS);
+      refreshCounter();
+      textarea.focus();
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     },
     abort() {
       controller?.abort();

@@ -13,9 +13,6 @@
 .site-header__cta + .site-header__account {
   margin-left: 0;
 }
-.account {
-  position: relative;
-}
 .account__login,
 .account__trigger {
   gap: 0.45em;
@@ -28,39 +25,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.account__chevron {
-  width: 1em;
-  height: 1em;
-  transition: transform 0.2s var(--ease-out);
-}
-.account__trigger[aria-expanded="true"] .account__chevron {
-  transform: rotate(180deg);
-}
-.account__trigger[aria-expanded="true"] {
-  border-color: var(--c-accent);
-  background: var(--c-surface-2);
-}
-.account__panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 50;
-  min-width: 220px;
-  max-width: calc(100vw - 2 * var(--gutter));
-  padding: 8px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  border-top-color: var(--c-edge);
-  border-radius: var(--radius);
-  box-shadow: var(--edge), var(--shadow-lg);
-  animation: account-in 0.18s var(--ease-out);
-}
-@keyframes account-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
 }
 .account__who {
   display: grid;
@@ -77,38 +41,6 @@
   font-size: var(--fs-base);
   font-weight: 600;
 }
-.account__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.account__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: var(--tap);
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--c-ink);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-.account__item .icon {
-  color: var(--c-ink-muted);
-}
-.account__item:hover {
-  background: var(--c-surface-2);
-}
-.account__item:hover .icon {
-  color: var(--c-accent);
-}
-
 /* Móvil: la cabecera no puede desbordar. */
 @media (max-width: 560px) {
   .site-header__inner {
@@ -122,6 +54,12 @@
   }
   .account__trigger {
     max-width: 38vw;
+  }
+}
+/* Tablet con sesión iniciada: nombre de la tienda + menú + CTA no caben con el nombre de marca. */
+@media (min-width: 860px) and (max-width: 1099px) {
+  .brand__name {
+    display: none;
   }
 }
 @media (max-width: 380px) {

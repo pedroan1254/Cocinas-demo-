@@ -287,7 +287,7 @@ describe("avisos en vivo", () => {
     expect(issueTarget(moved, water)).toBe(sink.id);
     const dwSink = moved.issues.find((i) => i.code === "dishwasher-sink");
     if (dwSink) expect(issueTarget(moved, dwSink)).toBe(ofType(moved, "dishwasher").id);
-    expect(issueTarget(moved, { code: "aisle", severity: "error", message: "Pasillo entre la isla y la pared A (fondo): 80 cm." })).toBeNull();
+    expect(issueTarget(moved, { code: "aisle", severity: "error", message: "Pasillo entre la isla y la pared del fondo: 80 cm." })).toBeNull();
   });
 });
 

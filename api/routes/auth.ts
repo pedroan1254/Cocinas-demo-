@@ -49,14 +49,28 @@ export function authRouter(ctx: Ctx) {
     res.json({ ok: true });
   });
 
-  r.get("/me", requireTenant(ctx, { allowMustChange: true }), (_req, res) => {
-    const { user, tenant } = res.locals.auth!;
-    res.json({
-      user: { username: user.username, mustChangePassword: user.mustChangePassword },
-      tenant: { name: tenant.name },
-      quota: tenantQuota(ctx, tenant),
-    });
-  });
+  // Sin sesión no es un error: 200 con `user: null` (así la consola del navegador no se llena de 401).
+  r.get(
+    "/me",
+    (req, res, next) => {
+      const resolved = ctx.sessions.resolve(req, "tenant");
+      const user = resolved ? ctx.store.getUser(resolved.session.subjectId) : null;
+      if (!user || !ctx.store.getTenant(user.tenantId)) {
+        res.json({ user: null });
+        return;
+      }
+      next();
+    },
+    requireTenant(ctx, { allowMustChange: true }),
+    (_req, res) => {
+      const { user, tenant } = res.locals.auth!;
+      res.json({
+        user: { username: user.username, mustChangePassword: user.mustChangePassword },
+        tenant: { name: tenant.name },
+        quota: tenantQuota(ctx, tenant),
+      });
+    },
+  );
 
   r.post("/password", requireTenant(ctx, { allowMustChange: true }), async (req, res) => {
     const parsed = PasswordSchema.safeParse(req.body ?? {});

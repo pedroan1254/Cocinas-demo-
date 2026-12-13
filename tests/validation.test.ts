@@ -156,3 +156,33 @@ describe("reglas de diseño", () => {
     expect(ok.score).toBe(0);
   });
 });
+
+describe("avisos para el cliente", () => {
+  it("no muestran ids internos, letras de pared ni paréntesis anidados", () => {
+    const d = designFor(lRequest);
+    const runB = d.runs.find((r) => r.wall === "B")!;
+    const hob = runB.modules.findIndex((m) => m.type === "hob");
+    const [h] = runB.modules.splice(hob, 1);
+    runB.modules.unshift(h!);
+    d.uppers.push({ id: "alto-x", wall: "A", offset: 2000, width: 40, type: "wall-doors", doors: 1 });
+    d.runs[0]!.modules[0]!.width += 20;
+    const ids = [...d.runs.flatMap((r) => r.modules.map((m) => m.id)), ...d.uppers.map((u) => u.id), ...d.runs.map((r) => r.id)];
+    const issues = validateDesign(d).issues;
+    expect(issues.length).toBeGreaterThan(0);
+    for (const i of issues) {
+      expect(i.message).not.toMatch(/pared [A-D]\b|\([^()]*\([^()]*\)/);
+      for (const id of ids) expect(i.message).not.toMatch(new RegExp(`(?<![\\wáéíóúñ-])${id}(?![\\wáéíóúñ-])`));
+    }
+    expect(issues.find((i) => i.code === "hob-corner")?.target).toBe(h!.id);
+  });
+
+  it("la nevera pegada a la pared se explica con la pared por su nombre", () => {
+    const d = designFor(linealRequest);
+    const run = d.runs[0]!;
+    const fridge = run.modules.findIndex((m) => m.type === "tall-fridge");
+    const [f] = run.modules.splice(fridge, 1);
+    run.modules.unshift(f!);
+    const w = validateDesign(d).warnings.find((x) => x.code === "fridge-wall");
+    if (w) expect(w.message).toBe("Pared del fondo: la nevera queda pegada a la pared; deja un relleno de 5 cm para que la puerta abra por completo.");
+  });
+});

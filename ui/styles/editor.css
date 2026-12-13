@@ -570,9 +570,6 @@ button.ed-issue:hover {
 
 @media (max-width: 999px) {
   /* Al editar, la barra del escenario se queda con lo esencial. */
-  .ws-stage.is-editing .ws-stagebar__actions {
-    display: none;
-  }
   .ws-stage.is-editing .ws-stagebar {
     padding: 6px 8px;
   }

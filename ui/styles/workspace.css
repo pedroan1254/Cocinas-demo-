@@ -43,6 +43,9 @@
   display: flex;
   gap: 6px;
 }
+.ws-export .menu__panel {
+  min-width: 260px;
+}
 .ws-bar__notes {
   display: grid;
   justify-items: end;
@@ -146,11 +149,6 @@
   padding: 8px 10px;
   background: var(--c-surface);
   border-bottom: 1px solid var(--c-line);
-}
-.ws-stagebar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .view-switch {
   display: inline-flex;
@@ -533,7 +531,15 @@
   margin: 0;
   padding-left: 1.2em;
   display: grid;
-  gap: 4px;
+  gap: 12px;
+}
+.notice-box li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.notice-box__fix {
+  text-align: left;
 }
 .ok-box {
   display: flex;

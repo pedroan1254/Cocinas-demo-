@@ -1,7 +1,7 @@
 import { ERGONOMICS } from "../../config/standards";
 import { isTall, type BaseModuleType, type KitchenDesign, type Opening, type UpperType, type WallId } from "../../schema/design";
 import type { DesignRequest } from "../../schema/request";
-import { WALL_NAMES, nextWall, oppositeWall, overlap, prevWall, upperBottom, wallLength } from "../../validation/geometry";
+import { WALL_LABELS, nextWall, oppositeWall, overlap, prevWall, upperBottom, wallLength } from "../../validation/geometry";
 import { assembleDesign, type AiLayout, type AiModule } from "./layout";
 import { normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
 
@@ -251,7 +251,7 @@ function evaluate(req: DesignRequest, layout: AiLayout): Candidate {
 const withLed = (l: AiLayout): AiLayout => ({ ...l, lighting: { ...l.lighting, underCabinetLed: l.uppers.some((u) => u.type === "wall-doors") } });
 
 /** Almacenaje: cajoneros en lugar de puertas (cajones al máximo) en los bajos de uso libre. */
-function moreDrawers(l: AiLayout): AiLayout {
+export function moreDrawers(l: AiLayout): AiLayout {
   const conv = (m: AiModule): AiModule => {
     if (m.type === "base-drawers") return { ...m, drawers: 4, doors: 0 };
     if (m.type === "base-doors" && m.width >= 40 && m.width <= 90) return { ...m, type: "base-drawers", drawers: 4, doors: 0 };
@@ -261,7 +261,7 @@ function moreDrawers(l: AiLayout): AiLayout {
 }
 
 /** Encimera: menos altos. "remove" quita todos los de puertas; "open" los sustituye por estantes abiertos; "secondary" solo quita los de los tramos secundarios. */
-function fewerUppers(l: AiLayout, mode: "remove" | "open" | "secondary"): AiLayout {
+export function fewerUppers(l: AiLayout, mode: "remove" | "open" | "secondary"): AiLayout {
   const primary = l.runs[0]?.wall;
   const uppers = l.uppers.flatMap((u): AiLayout["uppers"] => {
     if (u.type !== "wall-doors") return [u];
@@ -347,10 +347,10 @@ function buildLayout(req: DesignRequest, basePlansList: RunPlan[], choice: Choic
     spots: Math.min(12, Math.max(2, Math.round(area / 1.6))),
   };
   const P = plans[0]!.wall;
-  const hobWall = choice.hob >= 0 ? `la ${WALL_NAMES[plans[choice.hob]!.wall]}` : "la isla, con campana de techo";
+  const hobWall = choice.hob >= 0 ? `la ${WALL_LABELS[plans[choice.hob]!.wall]}` : "la isla, con campana de techo";
   const notes = {
     summary:
-      `Distribución ${LAYOUT_LABEL[brief.layout]}. El fregadero va en la ${WALL_NAMES[P]}, ${windowsOn(req, P).length ? "aprovechando la luz de la ventana" : "junto a la toma de agua"}` +
+      `Distribución ${LAYOUT_LABEL[brief.layout]}. El fregadero va en la ${WALL_LABELS[P]}, ${windowsOn(req, P).length ? "aprovechando la luz de la ventana" : "junto a la toma de agua"}` +
       `${a.dishwasher ? ", con el lavavajillas al lado" : ""}. La placa queda en ${hobWall}, separada de las esquinas, y la nevera en un extremo para no cortar la encimera de trabajo.` +
       (island ? ` La ${island.kind === "island" ? "isla" : "península"} suma superficie de trabajo y ${island.stools ? `${island.stools} taburetes` : "almacenaje"}.` : ""),
     warnings: [] as string[],

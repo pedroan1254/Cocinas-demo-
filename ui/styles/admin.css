@@ -1242,12 +1242,20 @@ td > .badge {
 /* ---------- Avisos ---------- */
 .toasts {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  inset: auto 16px 16px auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
   z-index: 200;
   display: grid;
   gap: 8px;
   width: min(380px, calc(100vw - 32px));
+}
+.toasts[popover]:not(:popover-open) {
+  display: none;
 }
 .toast {
   display: flex;
@@ -1499,8 +1507,7 @@ td > .badge {
     padding: 16px;
   }
   .toasts {
-    left: 16px;
-    right: 16px;
+    inset: auto 16px 16px;
     width: auto;
   }
 }

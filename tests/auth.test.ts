@@ -96,11 +96,11 @@ describe("inicio de sesión de tienda", () => {
     expect(form.status).toBe(415);
   });
 
-  it("logout cierra la sesión; sin sesión /me da 401", async () => {
+  it("logout cierra la sesión; sin sesión /me da 200 con user null", async () => {
     const t = await loginAsTenant(srv);
     expect((await srv.post("/api/auth/logout", {}, t.cookie)).res.status).toBe(200);
-    expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(401);
-    expect((await srv.get("/api/auth/me", "")).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", t.cookie)).json.user).toBeNull();
+    expect((await srv.get("/api/auth/me", "")).json.user).toBeNull();
   });
 
   it("al iniciar sesión se rota la sesión anterior", async () => {
@@ -108,7 +108,7 @@ describe("inicio de sesión de tienda", () => {
     const again = await srv.post("/api/auth/login", { username: "rota", password: TEST_PASSWORD }, t.cookie);
     const fresh = again.res.headers.getSetCookie().map((c) => c.split(";")[0]!).find((c) => c.startsWith("ses=") && c.length > 5)!;
     expect(fresh).not.toBe(t.cookie);
-    expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", t.cookie)).json.user).toBeNull();
     expect((await srv.get("/api/auth/me", fresh)).res.status).toBe(200);
   });
 
@@ -119,7 +119,7 @@ describe("inicio de sesión de tienda", () => {
     expect((await srv.post("/api/auth/password", { current: TEST_PASSWORD, next: "corta" }, t.cookie)).res.status).toBe(400);
     const ok = await srv.post("/api/auth/password", { current: TEST_PASSWORD, next: "nueva-contraseña-1" }, t.cookie);
     expect(ok.res.status).toBe(200);
-    expect((await srv.get("/api/auth/me", other)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", other)).json.user).toBeNull();
     expect((await srv.post("/api/auth/login", { username: "cambia", password: TEST_PASSWORD }, "")).res.status).toBe(401);
     expect((await srv.post("/api/auth/login", { username: "cambia", password: "nueva-contraseña-1" }, "")).res.status).toBe(200);
   });
@@ -131,7 +131,7 @@ describe("inicio de sesión de tienda", () => {
     srv.clock.t += 11 * 3_600_000; // 11 h desde la última actividad
     expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(200);
     srv.clock.t += 13 * 3_600_000; // inactiva más de 12 h
-    expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", t.cookie)).json.user).toBeNull();
 
     const u = await loginAsTenant(srv, { username: "reloj2" });
     for (let i = 0; i < 15; i++) {
@@ -139,7 +139,7 @@ describe("inicio de sesión de tienda", () => {
       expect((await srv.get("/api/auth/me", u.cookie)).res.status).toBe(200);
     }
     srv.clock.t += 11 * 3_600_000; // 176 h: más de 7 días en total
-    expect((await srv.get("/api/auth/me", u.cookie)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", u.cookie)).json.user).toBeNull();
   });
 
   it("no escribe contraseñas en el registro", async () => {

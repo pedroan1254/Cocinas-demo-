@@ -41,6 +41,7 @@ describe("lectura de /api/auth/me", () => {
     expect(toSessionInfo({ user: { username: "sur", mustChangePassword: true }, tenant: { name: "Cocinas Sur" } })).toEqual({ username: "sur", mustChangePassword: true, tenantName: "Cocinas Sur" });
     expect(toSessionInfo({ user: { username: "sur" }, tenant: { name: "X" } })?.mustChangePassword).toBe(false);
     expect(toSessionInfo({ user: {} })).toBeNull();
+    expect(toSessionInfo({ user: null })).toBeNull();
   });
 });
 

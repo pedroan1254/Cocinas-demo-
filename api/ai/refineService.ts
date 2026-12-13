@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { KitchenDesign } from "../../schema/design";
 import type { ChatTurn } from "../../schema/refine";
 import type { DesignRequest } from "../../schema/request";
-import { normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
+import { issueForModel, normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
 import { MESSAGES } from "../messages";
 import { clipText, containsForbidden, sanitizeNotes, sanitizeText } from "../sanitize";
 import { DesignFailure, type ProgressStep } from "./designService";
@@ -104,7 +104,7 @@ export async function runRefine(
     if (!best || report.score < best.report.score) best = { design, report, reply: parsed.data.reply || proposal.reply };
     if (report.errors.length === 0) break;
     failures.push(`rules: ${report.errors.map((e) => e.code).join(",")}`);
-    if (attempt < opts.maxRetries) session.reject(report.errors.map((e) => e.message));
+    if (attempt < opts.maxRetries) session.reject(report.errors.map(issueForModel));
   }
 
   if (!best) throw new DesignFailure(failures.join("; ") || "no-proposal", usage, attempt);

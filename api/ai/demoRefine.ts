@@ -10,7 +10,7 @@ import type { Appliances, KitchenDesign, LayoutType, Materials } from "../../sch
 import type { DesignRequest } from "../../schema/request";
 import { normalizeDesign, validateDesign } from "../../validation";
 import { assembleDesign, type AiLayout, type AiRefine } from "./layout";
-import { planKitchen } from "./demoPlanner";
+import { fewerUppers, moreDrawers, planKitchen } from "./demoPlanner";
 import { NOVA_FALLBACK_REPLY } from "./prompt";
 import { MESSAGES } from "../messages";
 import type { AnswerTopic } from "./toolSchema";
@@ -248,6 +248,20 @@ const ROOM_CHANGE = new RegExp(
     "toma de agua|tomas de agua|tomas|desague|enchufe|enchufes|salida de humos|humos|tuberia|tuberias|fontaneria|\\btoma\\b",
   ].join("|"),
 );
+/* ---------- Composición de los muebles ---------- */
+
+/** Cambios sobre los muebles ya colocados (cajones, altos). Se aplican sobre el diseño vigente sin recolocar nada más. */
+const TWEAKS: { test: RegExp; apply: (l: AiLayout) => AiLayout; text: string }[] = [
+  { test: /(cajon|cajonera|almacenaje|almacenamiento|guardar mas)(?!.*\b(sin|menos) cajon)/, apply: moreDrawers, text: "cajones en lugar de puertas en los muebles bajos" },
+  {
+    test: /encimera libre|(espacio|superficie|sitio) (de|en) (la )?encimera|(menos|sin|quita(r)?|quitar|elimina(r)?) (los )?(muebles )?altos/,
+    apply: (l) => fewerUppers(l, "remove"),
+    text: "menos muebles altos para dejar la encimera despejada",
+  },
+];
+
+const shapeOf = (l: AiLayout) => JSON.stringify([l.runs, l.uppers, l.island]);
+
 /* ---------- Alcance: solo cocina ---------- */
 
 /** Patrones típicos de fuera de tema, intentos de cambiar el rol o de esquivar las instrucciones (sobre texto normalizado). */
@@ -298,6 +312,11 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
   let materialsChanged = false;
   let appliancesChanged = false;
   let recognized = false;
+  const base = layoutOf(ctx.design);
+  const tweaks = TWEAKS.filter((t) => t.test.test(raw));
+  const tweakChanged = tweaks.some((t) => shapeOf(t.apply(base)) !== shapeOf(base));
+  if (tweakChanged) for (const t of tweaks) if (shapeOf(t.apply(base)) !== shapeOf(base)) descriptions.push(t.text);
+  recognized ||= tweaks.length > 0;
 
   for (const clause of clauses) {
     const found = materialChanges(clause);
@@ -319,7 +338,7 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
   }
 
   const layoutChanged = layout !== undefined && layout !== req.brief.layout;
-  if (!materialsChanged && !appliancesChanged && !layoutChanged) {
+  if (!materialsChanged && !appliancesChanged && !layoutChanged && !tweakChanged) {
     if (layout !== undefined) return text(`Tu cocina ya es ${LAYOUT_NAME[layout]}. ¿Quieres ajustar algo más?`);
     if (recognized) return text("Eso ya lo tienes así en tu diseño. ¿Quieres ajustar algo más?");
     if (ROOM_CHANGE.test(raw)) {
@@ -334,17 +353,17 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
     materials,
   };
 
-  let next: AiLayout;
-  if (layoutChanged || appliancesChanged) {
-    next = planKitchen(nextReq);
-    const design = normalizeDesign(assembleDesign(nextReq, next, "demo", "-"));
-    const noIsland = (nextReq.brief.layout === "isla" || nextReq.brief.layout === "peninsula") && !next.island;
-    if (noIsland || validateDesign(design).errors.length > 0) {
-      const what = layoutChanged ? `una cocina ${LAYOUT_NAME[nextReq.brief.layout]}` : "ese cambio de electrodomésticos";
-      return text(`Con las medidas de tu cocina no cabe ${what} cumpliendo las reglas de ergonomía, así que dejo el diseño como está. Si quieres, prueba otra opción o cambia las medidas en «Editar datos».`);
-    }
-  } else {
-    next = layoutOf(ctx.design);
+  const replan = layoutChanged || appliancesChanged;
+  let next: AiLayout = replan ? planKitchen(nextReq) : base;
+  if (tweakChanged) next = tweaks.reduce((l, t) => t.apply(l), next);
+  const design = normalizeDesign(assembleDesign(nextReq, next, "demo", "-"));
+  const noIsland = (nextReq.brief.layout === "isla" || nextReq.brief.layout === "peninsula") && !next.island;
+  if (replan && (noIsland || validateDesign(design).errors.length > 0)) {
+    const what = layoutChanged ? `una cocina ${LAYOUT_NAME[nextReq.brief.layout]}` : "ese cambio de electrodomésticos";
+    return text(`Con las medidas de tu cocina no cabe ${what} cumpliendo las reglas de ergonomía, así que dejo el diseño como está. Si quieres, prueba otra opción o cambia las medidas en «Editar datos».`);
+  }
+  if (!replan && tweakChanged && validateDesign(design).errors.length > validateDesign(ctx.design).errors.length) {
+    return text("Con ese cambio la cocina dejaría de cumplir las reglas de ergonomía, así que dejo el diseño como está.");
   }
 
   const reply =

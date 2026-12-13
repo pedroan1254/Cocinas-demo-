@@ -1,8 +1,8 @@
 import { APPLIANCE_WIDTHS, ERGONOMICS } from "../config/standards";
-import type { BaseModule, DesignIssue, Island, KitchenDesign, Run, WallId } from "../schema/design";
+import type { BaseModule, DesignIssue, Island, KitchenDesign, Run, Upper, WallId } from "../schema/design";
 import { isTall } from "../schema/design";
 import {
-  WALL_NAMES,
+  WALL_LABELS,
   distance,
   islandLongAxis,
   islandModuleFront,
@@ -31,29 +31,36 @@ import {
 const TOL = ERGONOMICS.tolerance;
 
 const MODULE_NAMES: Record<BaseModule["type"], string> = {
-  "base-doors": "bajo de puertas",
-  "base-drawers": "cajonera",
-  sink: "fregadero",
-  dishwasher: "lavavajillas",
-  oven: "horno bajo encimera",
-  hob: "placa",
-  "hob-oven": "placa con horno debajo",
-  corner: "módulo de esquina",
-  filler: "relleno",
-  "tall-fridge": "nevera",
-  "tall-oven": "columna de horno",
-  "tall-pantry": "columna despensa",
+  "base-doors": "el bajo de puertas",
+  "base-drawers": "la cajonera",
+  sink: "el fregadero",
+  dishwasher: "el lavavajillas",
+  oven: "el horno bajo encimera",
+  hob: "la placa",
+  "hob-oven": "la placa con horno debajo",
+  corner: "el módulo de esquina",
+  filler: "el relleno",
+  "tall-fridge": "la nevera",
+  "tall-oven": "la columna de horno",
+  "tall-pantry": "la columna despensa",
 };
 
+/** Descripción para el cliente, con artículo y sin ids: «el fregadero de 80 cm». */
 export function moduleLabel(m: BaseModule): string {
-  return `${MODULE_NAMES[m.type]} (${m.id}, ${roundCm(m.width)} cm)`;
+  return `${MODULE_NAMES[m.type]} de ${roundCm(m.width)} cm`;
+}
+
+/** Mueble alto para el cliente: «el mueble alto de 60 cm que empieza a 120 cm de la pared del fondo». */
+function upperLabel(u: Upper): string {
+  return `el mueble alto de ${roundCm(u.width)} cm que empieza a ${roundCm(u.offset)} cm en la ${WALL_LABELS[u.wall]}`;
 }
 
 type Ctx = {
   d: KitchenDesign;
   issues: DesignIssue[];
-  err: (code: string, message: string) => void;
-  warn: (code: string, message: string) => void;
+  /** `target`: id del módulo o mueble alto afectado, para poder seleccionarlo en el editor. */
+  err: (code: string, message: string, target?: string) => void;
+  warn: (code: string, message: string, target?: string) => void;
 };
 
 function fridgeKind(d: KitchenDesign) {
@@ -100,10 +107,10 @@ function nonFiller(pms: PlacedModule[]) {
 function checkRuns(c: Ctx) {
   const { d } = c;
   for (const run of d.runs) {
-    const where = `Tramo ${run.id} (${WALL_NAMES[run.wall]})`;
+    const where = cap(WALL_LABELS[run.wall]);
     const L = wallLength(d.room, run.wall);
     if (run.start < -TOL || run.end > L + TOL || run.end - run.start < 30) {
-      c.err("run-bounds", `${where}: va de ${roundCm(run.start)} a ${roundCm(run.end)} cm, pero la pared mide ${L} cm.`);
+      c.err("run-bounds", `${where}: los muebles van de ${roundCm(run.start)} a ${roundCm(run.end)} cm, pero la pared mide ${L} cm.`);
       continue;
     }
     const sum = sumWidths(run.modules);
@@ -111,7 +118,7 @@ function checkRuns(c: Ctx) {
     if (Math.abs(sum - len) > TOL) {
       c.err(
         "run-sum",
-        `${where}: los módulos suman ${roundCm(sum)} cm y el tramo mide ${roundCm(len)} cm (diferencia ${roundCm(len - sum)} cm). Ajusta anchos o rellenos para que coincidan.`,
+        `${where}: los módulos suman ${roundCm(sum)} cm y el espacio disponible mide ${roundCm(len)} cm, una diferencia de ${roundCm(Math.abs(len - sum))} cm. Ajusta anchos o rellenos para que coincidan.`,
       );
     }
     for (const m of run.modules) checkModuleWidth(c, m, where);
@@ -126,7 +133,8 @@ function checkRuns(c: Ctx) {
         const names = tallIdx.map((i) => moduleLabel(nf[i]!.module)).join(", ");
         c.err(
           "tall-position",
-          `${where}: ${names} corta la encimera de trabajo. La nevera y las columnas deben ir agrupadas en un extremo del tramo.`,
+          `${where}: ${names} corta la encimera de trabajo. La nevera y las columnas deben ir agrupadas en un extremo.`,
+          nf[tallIdx[0]!]!.module.id,
         );
       }
     }
@@ -135,14 +143,14 @@ function checkRuns(c: Ctx) {
     const owned = ownedCorners(d, run);
     if (nf.length) {
       if (owned.start && nf[0]!.module.type !== "corner") {
-        c.err("corner-module", `${where}: el tramo de la ${WALL_NAMES[prevWall(run.wall)]} arranca delante de su primer módulo (${moduleLabel(nf[0]!.module)}); ese hueco debe ser un módulo de esquina ("corner", 90 o 120 cm).`);
+        c.err("corner-module", `${where}: los muebles de la ${WALL_LABELS[prevWall(run.wall)]} arrancan delante de ${moduleLabel(nf[0]!.module)}; ese hueco debe ocuparlo un módulo de esquina de 90 o 120 cm.`, nf[0]!.module.id);
       }
       if (owned.end && nf[nf.length - 1]!.module.type !== "corner") {
-        c.err("corner-module", `${where}: el tramo de la ${WALL_NAMES[nextWall(run.wall)]} arranca delante de su último módulo (${moduleLabel(nf[nf.length - 1]!.module)}); ese hueco debe ser un módulo de esquina ("corner", 90 o 120 cm).`);
+        c.err("corner-module", `${where}: los muebles de la ${WALL_LABELS[nextWall(run.wall)]} arrancan delante de ${moduleLabel(nf[nf.length - 1]!.module)}; ese hueco debe ocuparlo un módulo de esquina de 90 o 120 cm.`, nf[nf.length - 1]!.module.id);
       }
       nf.forEach((p, i) => {
         const isEnd = (i === 0 && owned.start) || (i === nf.length - 1 && owned.end);
-        if (p.module.type === "corner" && !isEnd) c.warn("corner-misplaced", `${where}: el ${moduleLabel(p.module)} no está en una esquina.`);
+        if (p.module.type === "corner" && !isEnd) c.warn("corner-misplaced", `${where}: ${moduleLabel(p.module)} no está en una esquina.`, p.module.id);
       });
     }
 
@@ -154,17 +162,17 @@ function checkRuns(c: Ctx) {
       const t = pm.module.type;
       if (t === "dishwasher" || t === "oven" || t === "hob-oven") {
         if (startEdge > 0 && pm.start - startEdge < 5) {
-          c.err("appliance-corner", `${where}: el ${moduleLabel(pm.module)} está pegado a la esquina; su puerta chocaría con el tramo de la ${WALL_NAMES[prevWall(run.wall)]}. Sepáralo al menos 5 cm o muévelo.`);
+          c.err("appliance-corner", `${where}: ${moduleLabel(pm.module)} queda en la esquina y su puerta chocaría con los muebles de la ${WALL_LABELS[prevWall(run.wall)]}. Deja al menos 5 cm de separación o cámbialo de sitio.`, pm.module.id);
         }
         if (endEdge > 0 && L - endEdge - pm.end < 5) {
-          c.err("appliance-corner", `${where}: el ${moduleLabel(pm.module)} está pegado a la esquina; su puerta chocaría con el tramo de la ${WALL_NAMES[nextWall(run.wall)]}. Sepáralo al menos 5 cm o muévelo.`);
+          c.err("appliance-corner", `${where}: ${moduleLabel(pm.module)} queda en la esquina y su puerta chocaría con los muebles de la ${WALL_LABELS[nextWall(run.wall)]}. Deja al menos 5 cm de separación o cámbialo de sitio.`, pm.module.id);
         }
       }
       if (t === "tall-fridge") {
         const touchesWallStart = pm.start <= TOL && startEdge === 0;
         const touchesWallEnd = pm.end >= L - TOL && endEdge === 0;
         if (touchesWallStart || touchesWallEnd) {
-          c.warn("fridge-wall", `${where}: la nevera queda pegada a la pared; deja un relleno de 5 cm para que la puerta abra por completo.`);
+          c.warn("fridge-wall", `${where}: la nevera queda pegada a la pared; deja un relleno de 5 cm para que la puerta abra por completo.`, pm.module.id);
         }
       }
     }
@@ -178,7 +186,7 @@ function checkRuns(c: Ctx) {
       if (rectsOverlap(runRect(d.room, a, depthOf(d, a)), runRect(d.room, b, depthOf(d, b)))) {
         c.err(
           "run-overlap",
-          `Los tramos ${a.id} (${WALL_NAMES[a.wall]}) y ${b.id} (${WALL_NAMES[b.wall]}) se solapan. En una esquina, solo uno de los dos puede llegar hasta la pared; el otro debe empezar a ${d.standards.baseDepth} cm.`,
+          `Los muebles de la ${WALL_LABELS[a.wall]} y los de la ${WALL_LABELS[b.wall]} se solapan en la esquina. Solo uno de los dos tramos puede llegar hasta la pared; el otro debe empezar a ${d.standards.baseDepth} cm.`,
         );
       }
     }
@@ -189,13 +197,13 @@ function checkModuleWidth(c: Ctx, m: BaseModule, where: string) {
   const s = c.d.standards;
   if (m.type === "filler") {
     if (m.width < s.fillerMin - TOL || m.width > s.fillerMax + TOL) {
-      c.err("filler-width", `${where}: el relleno ${m.id} mide ${roundCm(m.width)} cm; debe medir entre ${s.fillerMin} y ${s.fillerMax} cm.`);
+      c.err("filler-width", `${where}: el relleno mide ${roundCm(m.width)} cm; debe medir entre ${s.fillerMin} y ${s.fillerMax} cm.`, m.id);
     }
     return;
   }
   const allowed = APPLIANCE_WIDTHS[m.type] ?? s.moduleWidths;
   if (!allowed.some((w) => Math.abs(w - m.width) <= TOL)) {
-    c.err("module-width", `${where}: el ${moduleLabel(m)} no tiene un ancho estándar. Anchos válidos: ${allowed.join(", ")} cm.`);
+    c.err("module-width", `${where}: ${moduleLabel(m)} no tiene un ancho estándar. Anchos válidos: ${allowed.join(", ")} cm.`, m.id);
   }
 }
 
@@ -204,22 +212,22 @@ function checkOpenings(c: Ctx) {
   const s = d.standards;
   const counterTop = s.worktopHeight;
   for (const o of d.room.openings) {
-    const name = o.kind === "door" ? `la puerta ${o.id}` : `la ventana ${o.id}`;
+    const name = `${o.kind === "door" ? "la puerta" : "la ventana"} de la ${WALL_LABELS[o.wall]}`;
     const o0 = o.offset;
     const o1 = o.offset + o.width;
     for (const run of d.runs.filter((r) => r.wall === o.wall)) {
       for (const pm of runModules(run)) {
         if (overlap(pm.start, pm.end, o0, o1) <= TOL) continue;
         if (o.kind === "door") {
-          c.err("blocks-door", `El ${moduleLabel(pm.module)} de la ${WALL_NAMES[run.wall]} tapa ${name} (de ${o0} a ${o1} cm). El tramo debe terminar antes del hueco.`);
+          c.err("blocks-door", `${cap(moduleLabel(pm.module))} tapa ${name}, que va de ${o0} a ${o1} cm. Los muebles deben terminar antes del hueco.`, pm.module.id);
           break;
         }
         if (isTall(pm.module.type) && o.sill < tallHeight(s)) {
-          c.err("tall-window", `El ${moduleLabel(pm.module)} tapa ${name} de la ${WALL_NAMES[o.wall]}. Las columnas no pueden ir delante de ventanas.`);
+          c.err("tall-window", `${cap(moduleLabel(pm.module))} tapa ${name}. Las columnas no pueden ir delante de ventanas.`, pm.module.id);
         }
       }
       if (o.kind === "window" && overlap(run.start, run.end, o0, o1) > TOL && o.sill < counterTop + s.worktopThickness) {
-        c.warn("window-sill", `El antepecho de ${name} (${o.sill} cm) queda por debajo de la encimera (${counterTop} cm). Revisa si la ventana podrá abrirse.`);
+        c.warn("window-sill", `El antepecho de ${name}, a ${o.sill} cm, queda por debajo de la encimera, que está a ${counterTop} cm. Revisa si la ventana podrá abrirse.`);
       }
     }
     for (const u of d.uppers.filter((x) => x.wall === o.wall)) {
@@ -229,7 +237,7 @@ function checkOpenings(c: Ctx) {
       const v0 = o.kind === "door" ? 0 : o.sill;
       const v1 = v0 + o.height;
       if (overlap(u0, u1, v0, v1) > TOL) {
-        c.err(o.kind === "door" ? "upper-door" : "upper-window", `El mueble alto ${u.id} (${WALL_NAMES[u.wall]}, de ${roundCm(u.offset)} a ${roundCm(u.offset + u.width)} cm) tapa ${name}.`);
+        c.err(o.kind === "door" ? "upper-door" : "upper-window", `${cap(upperLabel(u))} tapa ${name}.`, u.id);
       }
     }
   }
@@ -240,16 +248,16 @@ function checkUppers(c: Ctx) {
   for (const u of d.uppers) {
     const L = wallLength(d.room, u.wall);
     if (u.offset < -TOL || u.offset + u.width > L + TOL) {
-      c.err("upper-bounds", `El mueble alto ${u.id} se sale de la ${WALL_NAMES[u.wall]} (mide ${L} cm).`);
+      c.err("upper-bounds", `${cap(upperLabel(u))} se sale de la pared, que mide ${L} cm.`, u.id);
     }
     const below = d.runs.filter((r) => r.wall === u.wall && overlap(r.start, r.end, u.offset, u.offset + u.width) > TOL);
     if (!below.length) {
-      c.warn("upper-floating", `El mueble alto ${u.id} (${WALL_NAMES[u.wall]}) no tiene muebles bajos debajo.`);
+      c.warn("upper-floating", `${cap(upperLabel(u))} no tiene muebles bajos debajo.`, u.id);
     }
     for (const run of below) {
       for (const pm of runModules(run)) {
         if (isTall(pm.module.type) && overlap(pm.start, pm.end, u.offset, u.offset + u.width) > TOL) {
-          c.err("upper-over-tall", `El mueble alto ${u.id} se solapa con la columna ${moduleLabel(pm.module)}.`);
+          c.err("upper-over-tall", `${cap(upperLabel(u))} se solapa con ${moduleLabel(pm.module)}.`, u.id);
         }
       }
     }
@@ -259,7 +267,7 @@ function checkUppers(c: Ctx) {
       const a = d.uppers[i]!;
       const b = d.uppers[j]!;
       if (a.wall === b.wall && overlap(a.offset, a.offset + a.width, b.offset, b.offset + b.width) > TOL) {
-        c.err("upper-overlap", `Los muebles altos ${a.id} y ${b.id} se solapan en la ${WALL_NAMES[a.wall]}.`);
+        c.err("upper-overlap", `Dos muebles altos se solapan en la ${WALL_LABELS[a.wall]}, hacia los ${roundCm(Math.max(a.offset, b.offset))} cm.`, a.id);
       }
     }
   }
@@ -269,7 +277,7 @@ function checkUppers(c: Ctx) {
     const L = wallLength(d.room, a.wall);
     for (const b of d.uppers) {
       if (b.wall === nextWall(a.wall) && a.offset + a.width > L - depth + TOL && b.offset < depth - TOL) {
-        c.err("upper-corner", `Los muebles altos ${a.id} y ${b.id} chocan en la esquina entre la ${WALL_NAMES[a.wall]} y la ${WALL_NAMES[b.wall]}.`);
+        c.err("upper-corner", `Dos muebles altos chocan en la esquina entre la ${WALL_LABELS[a.wall]} y la ${WALL_LABELS[b.wall]}.`, a.id);
       }
     }
   }
@@ -311,16 +319,16 @@ function checkAppliances(c: Ctx) {
   const all = [...d.runs.flatMap((r) => r.modules), ...(d.island?.modules ?? [])];
   const count = (t: BaseModule["type"]) => all.filter((m) => m.type === t).length;
 
-  if (count("sink") !== 1) c.err("sink-count", `Debe haber exactamente un fregadero (hay ${count("sink")}).`);
+  if (count("sink") !== 1) c.err("sink-count", `Debe haber exactamente un fregadero y ahora hay ${count("sink")}.`);
   const hobs = count("hob") + count("hob-oven");
-  if (hobs !== 1) c.err("hob-count", `Debe haber exactamente una placa (hay ${hobs}).`);
-  if (count("tall-fridge") !== 1) c.err("fridge-count", `Debe haber exactamente una nevera (hay ${count("tall-fridge")}).`);
-  if (a.dishwasher && count("dishwasher") !== 1) c.err("dishwasher-count", "El cliente quiere lavavajillas: incluye uno (60 o 45 cm) junto al fregadero.");
-  if (!a.dishwasher && count("dishwasher") > 0) c.err("dishwasher-unwanted", "El cliente no quiere lavavajillas: quítalo.");
-  if (a.oven === "under-counter" && count("oven") + count("hob-oven") < 1) c.err("oven-missing", "Falta el horno bajo encimera (módulo \"oven\" o \"hob-oven\").");
-  if (a.oven === "column" && count("tall-oven") < 1) c.err("oven-missing", "Falta la columna de horno (\"tall-oven\").");
-  if (a.microwave === "column" && count("tall-oven") < 1) c.err("microwave-missing", "El microondas va en columna: incluye una columna \"tall-oven\".");
-  if (a.microwave === "upper" && !d.uppers.some((u) => u.type === "wall-microwave")) c.err("microwave-missing", "Falta el mueble alto de microondas (\"wall-microwave\").");
+  if (hobs !== 1) c.err("hob-count", `Debe haber exactamente una placa y ahora hay ${hobs}.`);
+  if (count("tall-fridge") !== 1) c.err("fridge-count", `Debe haber exactamente una nevera y ahora hay ${count("tall-fridge")}.`);
+  if (a.dishwasher && count("dishwasher") !== 1) c.err("dishwasher-count", "Has pedido lavavajillas, pero el diseño no lleva uno. Debe ir de 60 o 45 cm junto al fregadero.");
+  if (!a.dishwasher && count("dishwasher") > 0) c.err("dishwasher-unwanted", "Has indicado que no quieres lavavajillas, pero el diseño incluye uno.");
+  if (a.oven === "under-counter" && count("oven") + count("hob-oven") < 1) c.err("oven-missing", "Falta el horno bajo encimera.");
+  if (a.oven === "column" && count("tall-oven") < 1) c.err("oven-missing", "Falta la columna de horno.");
+  if (a.microwave === "column" && count("tall-oven") < 1) c.err("microwave-missing", "El microondas va en columna, pero falta la columna de horno que lo aloje.");
+  if (a.microwave === "upper" && !d.uppers.some((u) => u.type === "wall-microwave")) c.err("microwave-missing", "Falta el mueble alto del microondas.");
 
   // Lavavajillas junto al fregadero.
   const lists: BaseModule[][] = [...d.runs.map((r) => r.modules), ...(d.island ? [d.island.modules] : [])];
@@ -329,7 +337,7 @@ function checkAppliances(c: Ctx) {
       if (m.type !== "dishwasher") return;
       const neighbours = [list[i - 1], list[i + 1]].filter(Boolean) as BaseModule[];
       if (!neighbours.some((n) => n.type === "sink")) {
-        c.err("dishwasher-sink", `El ${moduleLabel(m)} debe ir justo al lado del fregadero.`);
+        c.err("dishwasher-sink", `${cap(moduleLabel(m))} debe ir justo al lado del fregadero.`, m.id);
       }
     });
   }
@@ -346,29 +354,29 @@ function checkAppliances(c: Ctx) {
       const dStart = pm.start - startEdge;
       const dEnd = L - endEdge - pm.end;
       if (dStart < ERGONOMICS.hobCornerMin - TOL || dEnd < ERGONOMICS.hobCornerMin - TOL) {
-        c.err("hob-corner", `La placa (${WALL_NAMES[run.wall]}) está a ${roundCm(Math.min(dStart, dEnd))} cm de una esquina; debe estar a ${ERGONOMICS.hobCornerMin} cm o más.`);
+        c.err("hob-corner", `La placa de la ${WALL_LABELS[run.wall]} está a ${roundCm(Math.min(dStart, dEnd))} cm de una esquina; debe estar a ${ERGONOMICS.hobCornerMin} cm o más.`, pm.module.id);
       }
       const prevTall = pms.slice(0, idx).reverse().find((p) => p.module.type !== "filler");
       const nextTall = pms.slice(idx + 1).find((p) => p.module.type !== "filler");
       for (const nb of [prevTall, nextTall]) {
         if (nb && isTall(nb.module.type)) {
-          c.err("hob-tall", `La placa está pegada a la ${moduleLabel(nb.module)}; deja al menos ${ERGONOMICS.hobSideClearance} cm de encimera entre ambas.`);
+          c.err("hob-tall", `La placa está pegada a ${moduleLabel(nb.module)}; deja al menos ${ERGONOMICS.hobSideClearance} cm de encimera entre ambas.`, pm.module.id);
         }
       }
       for (const o of d.room.openings) {
         if (o.wall === run.wall && o.kind === "window" && overlap(pm.start, pm.end, o.offset, o.offset + o.width) > TOL) {
-          c.err("hob-window", `La placa está debajo de la ventana ${o.id} (${WALL_NAMES[o.wall]}). Muévela a un tramo de pared sin ventana.`);
+          c.err("hob-window", `La placa está debajo de la ventana de la ${WALL_LABELS[o.wall]}. Muévela a un tramo de pared sin ventana.`, pm.module.id);
         }
       }
       if (a.hood) {
         const hood = d.uppers.find((u) => u.type === "hood" && u.wall === run.wall);
         if (!hood) {
-          c.err("hood-missing", `Falta la campana sobre la placa (mueble alto "hood" en la ${WALL_NAMES[run.wall]}).`);
+          c.err("hood-missing", `Falta la campana sobre la placa de la ${WALL_LABELS[run.wall]}.`, pm.module.id);
         } else {
           const hc = hood.offset + hood.width / 2;
           const pc = (pm.start + pm.end) / 2;
           if (Math.abs(hc - pc) > 5 || hood.width + TOL < pm.module.width) {
-            c.err("hood-align", `La campana ${hood.id} debe estar centrada sobre la placa (centro de la placa a ${roundCm(pc)} cm) y ser al menos igual de ancha.`);
+            c.err("hood-align", `La campana de la ${WALL_LABELS[run.wall]} debe estar centrada sobre la placa, cuyo centro queda a ${roundCm(pc)} cm del inicio de la pared, y ser al menos igual de ancha.`, hood.id);
           }
         }
         const ext = d.room.utilities.extraction;
@@ -381,7 +389,7 @@ function checkAppliances(c: Ctx) {
   }
   if (d.island && a.hood) {
     const hasHob = d.island.modules.some((m) => m.type === "hob" || m.type === "hob-oven");
-    if (hasHob && !d.island.hood) c.err("hood-missing", "La placa está en la isla: activa la campana de techo de la isla (island.hood = true).");
+    if (hasHob && !d.island.hood) c.err("hood-missing", "La placa está en la isla: falta la campana de techo sobre ella.");
   }
 
   // Fregadero: ventana y toma de agua.
@@ -407,13 +415,13 @@ function checkAppliances(c: Ctx) {
   // Triángulo de trabajo.
   if (kp.sink && kp.hob && kp.fridge) {
     const sides: [string, number][] = [
-      ["fregadero – placa", distance(kp.sink.p, kp.hob.p)],
-      ["placa – nevera", distance(kp.hob.p, kp.fridge.p)],
-      ["nevera – fregadero", distance(kp.fridge.p, kp.sink.p)],
+      ["el fregadero y la placa", distance(kp.sink.p, kp.hob.p)],
+      ["la placa y la nevera", distance(kp.hob.p, kp.fridge.p)],
+      ["la nevera y el fregadero", distance(kp.fridge.p, kp.sink.p)],
     ];
     for (const [name, len] of sides) {
       if (len < ERGONOMICS.triangleSideMin - TOL || len > ERGONOMICS.triangleSideMax + TOL) {
-        const msg = `Triángulo de trabajo: el lado ${name} mide ${Math.round(len)} cm; debe estar entre ${ERGONOMICS.triangleSideMin} y ${ERGONOMICS.triangleSideMax} cm.`;
+        const msg = `Triángulo de trabajo: ${name} están a ${Math.round(len)} cm; la distancia debe estar entre ${ERGONOMICS.triangleSideMin} y ${ERGONOMICS.triangleSideMax} cm.`;
         if (d.brief.layout === "lineal") c.warn("triangle", msg);
         else c.err("triangle", msg);
       }
@@ -424,7 +432,7 @@ function checkAppliances(c: Ctx) {
 /* ---------- Pasillos ---------- */
 
 function obstacleRects(d: KitchenDesign): { rect: Rect; label: string }[] {
-  return d.runs.map((r) => ({ rect: runRect(d.room, r, depthOf(d, r)), label: `tramo ${r.id} (${WALL_NAMES[r.wall]})` }));
+  return d.runs.map((r) => ({ rect: runRect(d.room, r, depthOf(d, r)), label: `los muebles de la ${WALL_LABELS[r.wall]}` }));
 }
 
 /** Espacio libre desde un lado del rectángulo hasta el obstáculo más cercano (muebles o pared). */
@@ -433,16 +441,16 @@ function clearance(d: KitchenDesign, rect: Rect, side: "x0" | "x1" | "z0" | "z1"
   let best = { gap: 0, label: "" };
   switch (side) {
     case "z0":
-      best = { gap: rect.z0, label: WALL_NAMES.A };
+      best = { gap: rect.z0, label: `la ${WALL_LABELS.A}` };
       break;
     case "z1":
-      best = { gap: d.room.width - rect.z1, label: WALL_NAMES.C };
+      best = { gap: d.room.width - rect.z1, label: `la ${WALL_LABELS.C}` };
       break;
     case "x0":
-      best = { gap: rect.x0, label: WALL_NAMES.D };
+      best = { gap: rect.x0, label: `la ${WALL_LABELS.D}` };
       break;
     case "x1":
-      best = { gap: d.room.length - rect.x1, label: WALL_NAMES.B };
+      best = { gap: d.room.length - rect.x1, label: `la ${WALL_LABELS.B}` };
       break;
   }
   for (const o of obstacles) {
@@ -473,7 +481,7 @@ function checkAisles(c: Ctx) {
         const along = w1 === "A" ? overlap(a.x0, a.x1, b.x0, b.x1) : overlap(a.z0, a.z1, b.z0, b.z1);
         if (along <= TOL) continue;
         const gap = w1 === "A" ? b.z0 - a.z1 : a.x0 - b.x1;
-        reportAisle(c, gap, `entre el tramo ${r1.id} (${WALL_NAMES[w1]}) y el tramo ${r2.id} (${WALL_NAMES[w2]})`, ERGONOMICS.aisleMin);
+        reportAisle(c, gap, `entre los muebles de la ${WALL_LABELS[w1]} y los de la ${WALL_LABELS[w2]}`, ERGONOMICS.aisleMin);
       }
     }
   }
@@ -487,7 +495,7 @@ function checkAisles(c: Ctx) {
     return;
   }
   for (const o of obstacleRects(d)) {
-    if (rectsOverlap(rect, o.rect)) c.err("island-overlap", `${cap(name)} se solapa con el ${o.label}.`);
+    if (rectsOverlap(rect, o.rect)) c.err("island-overlap", `${cap(name)} se solapa con ${o.label}.`);
   }
   const seatingSide = oppositeSide(isl);
   const longAxis = islandLongAxis(isl);
@@ -503,7 +511,7 @@ function checkAisles(c: Ctx) {
     }
     const needsStools = side === seatingSide && isl.stools > 0;
     const min = needsStools ? ERGONOMICS.aisleWithStools : ERGONOMICS.aisleMin;
-    reportAisle(c, gap, `entre ${name} y ${label}${needsStools ? " (lado de los taburetes)" : ""}`, min);
+    reportAisle(c, gap, `entre ${name} y ${label}`, min, needsStools);
   }
   if (isl.kind === "peninsula" && attached === 0) {
     c.err("peninsula-detached", "La península debe apoyarse por un extremo en un tramo de muebles o en una pared.");
@@ -516,16 +524,16 @@ function checkAisles(c: Ctx) {
     c.err("island-sum", `${where}: los módulos suman ${roundCm(sum)} cm y la encimera mide ${roundCm(isl.length)} cm. Deben coincidir (usa rellenos de ${d.standards.fillerMin}-${d.standards.fillerMax} cm).`);
   }
   for (const m of isl.modules) {
-    if (isTall(m.type)) c.err("island-tall", `${where}: no puede llevar columnas (${moduleLabel(m)}).`);
+    if (isTall(m.type)) c.err("island-tall", `${where}: no puede llevar columnas, y ahora incluye ${moduleLabel(m)}.`, m.id);
     checkModuleWidth(c, m, where);
   }
   const cabDepth = isl.depth - isl.overhang;
   if (cabDepth < d.standards.baseDepth - TOL) {
-    c.err("island-depth", `${where}: el fondo de los muebles (${roundCm(cabDepth)} cm) es menor que el estándar (${d.standards.baseDepth} cm).`);
+    c.err("island-depth", `${where}: el fondo de los muebles, ${roundCm(cabDepth)} cm, es menor que el estándar de ${d.standards.baseDepth} cm.`);
   }
   if (isl.stools > 0) {
     if (isl.overhang < ERGONOMICS.islandOverhangMin) {
-      c.err("island-overhang", `${where}: con taburetes, el vuelo de la encimera debe ser de ${ERGONOMICS.islandOverhangMin} cm o más (ahora ${roundCm(isl.overhang)} cm).`);
+      c.err("island-overhang", `${where}: con taburetes, el vuelo de la encimera debe ser de ${ERGONOMICS.islandOverhangMin} cm o más; ahora es de ${roundCm(isl.overhang)} cm.`);
     }
     const maxStools = Math.floor(isl.length / ERGONOMICS.stoolWidth);
     if (isl.stools > maxStools) {
@@ -547,11 +555,12 @@ function oppositeSide(isl: Island): "x0" | "x1" | "z0" | "z1" {
   }
 }
 
-function reportAisle(c: Ctx, gap: number, where: string, min: number) {
+function reportAisle(c: Ctx, gap: number, where: string, min: number, stools = false) {
+  const aisle = stools ? "Pasillo de los taburetes" : "Pasillo";
   if (gap < min - TOL) {
-    c.err("aisle", `Pasillo ${where}: ${Math.round(gap)} cm. El mínimo es ${min} cm.`);
+    c.err("aisle", `${aisle} ${where}: ${Math.round(gap)} cm. El mínimo es ${min} cm.`);
   } else if (gap < ERGONOMICS.aisleIdealMin - TOL) {
-    c.warn("aisle-tight", `Pasillo ${where}: ${Math.round(gap)} cm. Cumple el mínimo, aunque lo ideal es ${ERGONOMICS.aisleIdealMin}-${ERGONOMICS.aisleIdealMax} cm.`);
+    c.warn("aisle-tight", `${aisle} ${where}: ${Math.round(gap)} cm. Cumple el mínimo, aunque lo ideal es ${ERGONOMICS.aisleIdealMin}-${ERGONOMICS.aisleIdealMax} cm.`);
   }
 }
 
@@ -564,11 +573,16 @@ function checkIds(c: Ctx) {
   const ids = [...c.d.runs.flatMap((r) => r.modules.map((m) => m.id)), ...(c.d.island?.modules.map((m) => m.id) ?? []), ...c.d.uppers.map((u) => u.id)];
   for (const id of ids) {
     if (seen.has(id)) {
-      c.err("duplicate-id", `El identificador ${id} está repetido.`);
+      c.err("duplicate-id", "Hay dos elementos del diseño con el mismo identificador interno.");
       return;
     }
     seen.add(id);
   }
+}
+
+/** Texto de una incidencia para el modelo al corregir: el aviso del cliente más la regla y el elemento afectado. */
+export function issueForModel(i: DesignIssue): string {
+  return `${i.message} [regla ${i.code}${i.target ? `, elemento ${i.target}` : ""}]`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -584,11 +598,11 @@ export interface ValidationReport {
 export function validateDesign(d: KitchenDesign): ValidationReport {
   const issues: DesignIssue[] = [];
   const seen = new Set<string>();
-  const push = (severity: DesignIssue["severity"]) => (code: string, message: string) => {
+  const push = (severity: DesignIssue["severity"]) => (code: string, message: string, target?: string) => {
     const key = `${severity}|${message}`;
     if (seen.has(key)) return;
     seen.add(key);
-    issues.push({ code, severity, message });
+    issues.push(target ? { code, severity, message, target } : { code, severity, message });
   };
   const c: Ctx = { d, issues, err: push("error"), warn: push("warning") };
 

@@ -123,14 +123,14 @@ describe("flujo de tienda (modelo por tienda)", () => {
     expect((await srv.send("POST", `/api/admin/tenants/${t.tenant.id}/suspend`, {}, admin.cookie)).res.status).toBe(200);
     const after = await srv.post("/api/design", linealRequest, t.cookie);
     expect([401, 403]).toContain(after.res.status);
-    expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", t.cookie)).json.user).toBeNull();
     const login = await srv.post("/api/auth/login", { username: "susp", password: t.password }, "");
     expect(login.res.status).toBe(403);
     expect(login.json.error).toMatch(/suspendida/);
     // credenciales erróneas siguen dando el mensaje genérico (no revela el estado)
     expect((await srv.post("/api/auth/login", { username: "susp", password: "mala-mala-mala" }, "")).json.error).toBe("Usuario o contraseña incorrectos.");
     await srv.send("POST", `/api/admin/tenants/${t.tenant.id}/activate`, {}, admin.cookie);
-    expect((await srv.get("/api/auth/me", t.cookie)).res.status).toBe(401);
+    expect((await srv.get("/api/auth/me", t.cookie)).json.user).toBeNull();
     expect((await srv.post("/api/auth/login", { username: "susp", password: t.password }, "")).res.status).toBe(200);
   });
 
