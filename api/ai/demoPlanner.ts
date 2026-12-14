@@ -150,6 +150,10 @@ interface Choice {
   dwLeft: boolean;
   /** Altos también en huecos de 20-29 cm (variante de almacenaje). */
   dense?: boolean;
+  /** Desplazamiento (cm) del fregadero respecto a su sitio ideal (búsqueda ampliada del triángulo). */
+  sinkShift?: number;
+  /** Centro deseado de la placa (cm desde el inicio de su pared), en lugar de ±150 cm del fregadero. */
+  hobAt?: number;
 }
 
 export type PlanVariant = "equilibrada" | "almacenaje" | "encimera";
@@ -197,6 +201,85 @@ function* candidates(req: DesignRequest, plans: RunPlan[], withPantry: boolean, 
 }
 
 /**
+ * Comprobación rápida (aproximada) del triángulo de trabajo sobre la propuesta sin normalizar, para descartar
+ * combinaciones antes de la validación completa. Si falta algún punto (p. ej. la placa va en la isla) no descarta.
+ * El margen cubre las diferencias de fondo de mueble y los ajustes del normalizador.
+ */
+function roughTriangleOk(req: DesignRequest, layout: AiLayout): boolean {
+  const pts: Partial<Record<"sink" | "hob" | "fridge", { x: number; z: number }>> = {};
+  for (const run of layout.runs) {
+    let cursor = run.start;
+    for (const m of run.modules) {
+      const key = m.type === "sink" ? "sink" : m.type === "hob" || m.type === "hob-oven" ? "hob" : m.type === "tall-fridge" ? "fridge" : null;
+      if (key && !pts[key]) pts[key] = wallPoint(req.room, run.wall, cursor + m.width / 2, req.standards.baseDepth);
+      cursor += m.width;
+    }
+  }
+  if (!pts.sink || !pts.hob || !pts.fridge) return true;
+  const margin = 10;
+  const sides = [dist2(pts.sink, pts.hob), dist2(pts.hob, pts.fridge), dist2(pts.fridge, pts.sink)];
+  return sides.every((d) => d >= ERGONOMICS.triangleSideMin - margin && d <= ERGONOMICS.triangleSideMax + margin);
+}
+
+const dist2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/**
+ * Posiciones que prueba la búsqueda ampliada para un elemento (placa o nevera) en un tramo.
+ * En el tramo del fregadero son distancias relativas a él (con la separación mínima del triángulo);
+ * en el resto, centros absolutos a lo largo de la pared.
+ */
+function positionsFor(p: RunPlan, step: number): number[] {
+  const xs: number[] = [];
+  if (p.sink) {
+    for (let d = ERGONOMICS.triangleSideMin - 10; d <= ERGONOMICS.triangleSideMax + 10; d += step) xs.push(-d, d);
+  } else {
+    for (let x = p.seg.start + 30; x <= p.seg.end - 30; x += step) xs.push(x);
+  }
+  return xs;
+}
+
+/**
+ * Búsqueda ampliada para cumplir el triángulo de trabajo cuando las combinaciones normales no bastan:
+ * desplaza el fregadero respecto a su sitio ideal (solo genera un aviso de distancia a la toma de agua)
+ * y recorre posiciones de la placa. Ordenada de menor a mayor desplazamiento para quedarse con la más cercana a lo ideal.
+ */
+function* wideCandidates(req: DesignRequest, plans: RunPlan[], blockedEnds: boolean): Generator<Candidate> {
+  const a = req.brief.appliances;
+  const hobWidth = a.hob === "gas" ? 90 : 80;
+  const hobHosts = plans.map((_, i) => i).filter((i) => plans[i]!.seg.end - plans[i]!.seg.start >= hobWidth + 2 * ERGONOMICS.hobCornerMin + 20);
+  if (!hobHosts.length) hobHosts.push(0);
+  if (req.brief.layout === "isla") hobHosts.push(-1);
+  const ends: [number, "start" | "end"][] = [];
+  plans.forEach((p, i) => {
+    // Primero los extremos libres; si no basta, los que dan a una esquina ocupada (la nevera queda junto al módulo de esquina).
+    if (p.blockedStart === blockedEnds) ends.push([i, "start"]);
+    if (p.blockedEnd === blockedEnds) ends.push([i, "end"]);
+  });
+  if (!ends.length) return;
+  const needsColumn = a.oven === "column" || a.microwave === "column";
+  const shifts = [0];
+  for (let k = 10; k <= 260; k += 10) shifts.push(-k, k);
+
+  for (const sinkShift of shifts) {
+    for (const hob of hobHosts) {
+      const hobAts: (number | undefined)[] = hob >= 0 ? positionsFor(plans[hob]!, 10) : [undefined];
+      for (const fridge of ends) {
+        for (const column of needsColumn ? ends : [null]) {
+          for (const dwLeft of [true, false]) {
+            for (const hobAt of hobAts) {
+              const layout = buildLayout(req, plans, { hob, hobSide: "right", fridge, column, pantry: null, dwLeft, sinkShift, hobAt });
+              if (!roughTriangleOk(req, layout)) continue;
+              const design = normalizeDesign(assembleDesign(req, layout, "plan", "-"));
+              yield { layout, design, report: validateDesign(design) };
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
  * Genera varias combinaciones (placa, nevera, columna y lado del lavavajillas),
  * las pasa por el normalizador y el validador, y se queda con la mejor.
  * Con `variant` elige entre las combinaciones válidas según el criterio.
@@ -210,6 +293,16 @@ export function planKitchen(req: DesignRequest, opts: PlanOptions = {}): AiLayou
   for (const c of candidates(req, plans, false)) {
     if (!best || c.report.score < best.score) best = { layout: c.layout, score: c.report.score };
     if (best.score === 0) return best.layout;
+  }
+  // Si queda algún error (p. ej. el triángulo de trabajo), búsqueda ampliada; solo se acepta si mejora la puntuación.
+  if (best!.score >= 10) {
+    for (const blocked of [false, true]) {
+      for (const c of wideCandidates(req, plans, blocked)) {
+        if (c.report.score < best!.score) best = { layout: c.layout, score: c.report.score };
+        if (c.report.errors.length === 0) break;
+      }
+      if (best!.score < 10) break;
+    }
   }
   return best!.layout;
 }
@@ -282,6 +375,16 @@ function planVariant(req: DesignRequest, plans: RunPlan[], variant: "almacenaje"
   const ok = (c: Candidate) => c.report.errors.length === 0;
   // Almacenaje: primero con altos también en huecos pequeños; si no valida, sin ellos.
   const valid = [...(storage ? [...candidates(req, plans, true, true)].filter(ok) : []), ...[...candidates(req, plans, storage)].filter(ok)];
+  if (!valid.length) {
+    // Con los criterios normales no hay combinación válida: se prueba la búsqueda ampliada (limitada, para no alargar la respuesta).
+    for (const blocked of [false, true]) {
+      for (const c of wideCandidates(req, plans, blocked)) {
+        if (ok(c)) valid.push(c);
+        if (valid.length >= 40) break;
+      }
+      if (valid.length) break;
+    }
+  }
   if (!valid.length) return balanced;
   const metric = storage ? storageScore : (d: KitchenDesign) => freeWorktop(d) - d.uppers.filter((u) => u.type === "wall-doors").length;
   const ranked = valid.sort((x, y) => metric(y.design) - metric(x.design) || x.report.score - y.report.score);
@@ -333,6 +436,8 @@ function buildLayout(req: DesignRequest, basePlansList: RunPlan[], choice: Choic
     tallWidth: (t) => (t === "tall-fridge" ? (a.fridge === "freestanding" ? 70 : 60) : 60),
     dwLeft: choice.dwLeft,
     hobSide: choice.hobSide,
+    sinkShift: choice.sinkShift ?? 0,
+    hobAt: choice.hobAt,
   };
   const runs = plans.map((p) => buildRun(req, p, widths));
 
@@ -365,6 +470,8 @@ interface Widths {
   tallWidth: (t: BaseModuleType) => number;
   dwLeft: boolean;
   hobSide: "left" | "right";
+  sinkShift: number;
+  hobAt: number | undefined;
 }
 
 /** Elementos con posición deseada (centro, en cm desde el inicio de la pared). */
@@ -401,6 +508,7 @@ function buildRun(req: DesignRequest, p: RunPlan, w: Widths): AiLayout["runs"][n
     const win = windows[0];
     const water = room.utilities.water;
     sinkCenter = win ? win.offset + win.width / 2 : water.wall === p.wall ? water.offset : (innerStart + innerEnd) / 2;
+    sinkCenter += w.sinkShift;
     const sinkMods = [mod("sink", w.sinkWidth, prefix)];
     // Lavavajillas hacia el lado con más espacio.
     const dwLeft = w.dwLeft;
@@ -420,7 +528,10 @@ function buildRun(req: DesignRequest, p: RunPlan, w: Widths): AiLayout["runs"][n
     const hobW = type === "hob-oven" ? Math.min(w.hobWidth, 90) : w.hobWidth;
     const hobMods = [mod(type, hobW, prefix)];
     let desired: number;
-    if (p.sink) {
+    if (w.hobAt !== undefined) {
+      // En el tramo del fregadero, la posición es relativa a él.
+      desired = p.sink ? sinkCenter + w.hobAt : w.hobAt;
+    } else if (p.sink) {
       // Misma pared que el fregadero: al otro lado, a unos 150 cm (triángulo de trabajo).
       desired = w.hobSide === "right" ? sinkCenter + 150 : sinkCenter - 150;
     } else if (p.blockedStart && !p.blockedEnd) {

@@ -35,8 +35,8 @@ npm run build      # tipos + build + servidor + control de marca
 
 ## Mapa del código
 
-- `config/`: marca, catálogo de acabados, medidas estándar, ergonomía y precios (`pricing.ts`)
-- `schema/`: Zod. Petición (`request.ts`), JSON del diseño (`design.ts`) y proyecto (`project.ts`)
+- `config/`: marca, catálogo de acabados, medidas estándar, ergonomía y precios por defecto (`pricing.ts`, con `resolvePricing` para aplicar los de cada empresa)
+- `schema/`: Zod. Petición (`request.ts`), JSON del diseño (`design.ts`), proyecto (`project.ts`) y precios propios de cada empresa (`pricing.ts`)
 - `quote/`: despiece y presupuesto orientativo (puro; navegador y servidor)
 - `validation/`: geometría, normalización y reglas (se usan en el servidor y en los tests)
 - `api/`: Express, cuotas, sesión y registro. `api/ai/` contiene el prompt (solo servidor), la herramienta, el bucle de corrección y el planificador de demostración

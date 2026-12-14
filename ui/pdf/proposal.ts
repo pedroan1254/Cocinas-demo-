@@ -4,7 +4,7 @@
  * dinámico, así que no forma parte del paquete inicial.
  */
 import { brand } from "../../config/brand";
-import { PRICING } from "../../config/pricing";
+import { getPricing } from "../pricingContext";
 import type { KitchenDesign } from "../../schema/design";
 import type { CutList, Quote } from "../../quote";
 import { layoutPhrase } from "../components/labels";
@@ -363,7 +363,7 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
     y += 6;
     ensure(22);
     font("normal", 8.5, MUTED);
-    for (const l of wrap(`Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(PRICING.vatRate * 100)} %), sujetos a medición y revisión en tienda.`, CW)) {
+    for (const l of wrap(`Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(getPricing().vatRate * 100)} %), sujetos a medición y revisión en tienda.`, CW)) {
       text(l, M, y);
       y += 4.2;
     }

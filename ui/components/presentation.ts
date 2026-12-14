@@ -1,10 +1,10 @@
 import { brand } from "../../config/brand";
 import { COUNTERTOPS, DOOR_STYLES, FLOORS, FRONT_FINISHES, HANDLES, TILES, type FinishOption } from "../../config/catalog";
-import { PRICING } from "../../config/pricing";
 import type { ViewPreset } from "../../renderer/viewer";
 import type { KitchenDesign, Materials } from "../../schema/design";
 import { formatEuros } from "../../quote";
 import { h, nextId, svgIcon } from "../dom";
+import { getPricing } from "../pricingContext";
 import { ICONS } from "../icons";
 import { floorPlanElement, floorPlanLegend } from "./floorPlan";
 import { layoutPhrase } from "./labels";
@@ -270,7 +270,7 @@ export function createPresentation(deps: PresentationDeps) {
         h("dt", { class: "is-total" }, "Total con IVA"),
         h("dd", { class: "is-total" }, formatEuros(q.total)),
       ),
-      h("p", { class: "pres-quote__foot" }, `Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(PRICING.vatRate * 100)} %), sujetos a medición y revisión en tienda.`),
+      h("p", { class: "pres-quote__foot" }, `Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(getPricing().vatRate * 100)} %), sujetos a medición y revisión en tienda.`),
     );
   }
 

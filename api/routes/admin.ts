@@ -5,7 +5,8 @@ import { MESSAGES } from "../messages";
 import { dayStart, monthStart, type TenantRow, type TenantUserRow, type UsageTotals } from "../db/store";
 import { dummyHash, generatePassword, hashPassword, MIN_PASSWORD_LENGTH, passwordProblem, verifyPassword } from "../security/password";
 import { encryptSecret, decryptSecret } from "../security/secrets";
-import { ipOf, requireAdmin, validationError, type Ctx } from "./context";
+import { PricingOverrideSchema, compactOverride } from "../../schema/pricing";
+import { defaultPricingForJson, forJson, ipOf, requireAdmin, tenantPricing, tenantPricingOverride, validationError, type Ctx } from "./context";
 
 const DAY = 86_400_000;
 const ZERO: UsageTotals = { calls: 0, failed: 0, costUsd: 0 };
@@ -362,6 +363,37 @@ export function adminRouter(ctx: Ctx) {
       days.push(rows.get(day) ?? { day, calls: 0, failed: 0, designs: 0, refines: 0, variants: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 });
     }
     res.json({ from: days[0]!.day, to: days.at(-1)!.day, days });
+  });
+
+  /* ---------- precios de la tienda ---------- */
+  const pricingView = (t: TenantRow) => ({
+    override: tenantPricingOverride(t) ?? {},
+    defaults: defaultPricingForJson(),
+    effective: forJson(tenantPricing(t)),
+  });
+
+  r.get("/tenants/:id/pricing", (_req, res) => {
+    res.json(pricingView(tenantOf(res)));
+  });
+
+  r.put("/tenants/:id/pricing", (req, res) => {
+    const t = tenantOf(res);
+    const parsed = PricingOverrideSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(validationError(parsed.error));
+      return;
+    }
+    const compact = compactOverride(parsed.data);
+    store.setPricingJson(t.id, compact ? JSON.stringify(compact) : null);
+    audit(res, "tenant.pricing_set", `tenant:${t.id}`);
+    res.json(pricingView(store.getTenant(t.id)!));
+  });
+
+  r.delete("/tenants/:id/pricing", (_req, res) => {
+    const t = tenantOf(res);
+    store.setPricingJson(t.id, null);
+    audit(res, "tenant.pricing_reset", `tenant:${t.id}`);
+    res.json(pricingView(store.getTenant(t.id)!));
   });
 
   r.get("/audit", (_req, res) => {

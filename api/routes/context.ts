@@ -8,6 +8,7 @@ import type { ServerConfig } from "../env";
 import type { AdminRow, Store, TenantRow, TenantUserRow } from "../db/store";
 import type { QuotaStore } from "../http/quota";
 import { MESSAGES } from "../messages";
+import { PRICING, resolvePricing, type Pricing } from "../../config/pricing";
 
 /** Dependencias compartidas por las rutas. */
 export interface Ctx {
@@ -87,3 +88,24 @@ export const tenantQuota = (ctx: Ctx, t: TenantRow) => ({
   refine: dayRemaining(ctx, t.id, "refine", t.limitRefinesDay),
   variants: dayRemaining(ctx, t.id, "variants", t.limitVariantsDay),
 });
+
+/** Override de precios guardado (JSON propio, pero si estuviera dañado se ignora y se usan los valores por defecto). */
+export function tenantPricingOverride(tenant: TenantRow): Record<string, unknown> | null {
+  if (!tenant.pricingJson) return null;
+  try {
+    const v = JSON.parse(tenant.pricingJson) as unknown;
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sin los tramos del asistente (llevan «infinito», que no viaja en JSON): el navegador los toma de los valores por defecto. */
+export const forJson = (p: Pricing): Omit<Pricing, "budgetRanges"> => {
+  const { budgetRanges: _omit, ...rest } = p;
+  return rest;
+};
+
+/** Precios que usa la empresa: los de por defecto con su override encima. */
+export const tenantPricing = (tenant: TenantRow): Pricing => resolvePricing(tenantPricingOverride(tenant));
+export const defaultPricingForJson = () => forJson(PRICING);

@@ -1,9 +1,9 @@
 import { brand } from "../../config/brand";
 import { BUDGETS } from "../../config/catalog";
-import { PRICING } from "../../config/pricing";
 import type { KitchenDesign } from "../../schema/design";
 import { buildCutList, estimateQuote, formatCm, formatDecimal, formatEuros, type CutList, type Quote } from "../../quote";
 import { h, prefersReducedMotion } from "../dom";
+import { getPricing } from "../pricingContext";
 
 export interface QuoteSnapshot {
   quote: Quote;
@@ -83,7 +83,7 @@ export function createQuotePanel() {
     const foot = h(
       "footer",
       { class: "quote-foot" },
-      h("p", {}, `Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(PRICING.vatRate * 100)} %), sujetos a medición y revisión en tienda.`),
+      h("p", {}, `Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(getPricing().vatRate * 100)} %), sujetos a medición y revisión en tienda.`),
       h("p", {}, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice),
     );
 
@@ -149,7 +149,7 @@ export function createQuotePanel() {
     /** Recalcula el presupuesto y el despiece con el diseño indicado y repinta el panel. */
     update(design: KitchenDesign): QuoteSnapshot {
       const cutList = buildCutList(design);
-      const quote = estimateQuote(design, cutList);
+      const quote = estimateQuote(design, cutList, getPricing());
       snapshot = { quote, cutList };
       render(design, snapshot);
       return snapshot;

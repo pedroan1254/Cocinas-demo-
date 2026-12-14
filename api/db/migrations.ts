@@ -95,4 +95,9 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX idx_projects_tenant_updated ON projects(tenant_id, updated_at);
     `,
   },
+  {
+    version: 3,
+    // Override parcial de precios por empresa (JSON). NULL = valores por defecto.
+    sql: `ALTER TABLE tenants ADD COLUMN pricing_json TEXT;`,
+  },
 ];

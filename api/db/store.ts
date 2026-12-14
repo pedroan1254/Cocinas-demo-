@@ -25,6 +25,8 @@ export interface TenantRow {
   limitVariantsDay: number;
   monthlyBudgetUsd: number | null;
   notes: string;
+  /** Override parcial de precios (JSON) o null = valores por defecto. */
+  pricingJson: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -146,6 +148,7 @@ const mapTenant = (r: Rec): TenantRow => ({
   limitVariantsDay: r.limit_variants_day,
   monthlyBudgetUsd: r.monthly_budget_usd,
   notes: r.notes,
+  pricingJson: r.pricing_json ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -286,6 +289,9 @@ export class Store {
     if (!entries.length) return;
     const sets = entries.map(([k]) => `${PATCH_COLUMNS[k]} = ?`).join(", ");
     this.db.prepare(`UPDATE tenants SET ${sets}, updated_at = ? WHERE id = ?`).run(...(entries.map(([, v]) => v) as any[]), this.now(), id);
+  }
+  setPricingJson(id: string, json: string | null) {
+    this.db.prepare("UPDATE tenants SET pricing_json = ?, updated_at = ? WHERE id = ?").run(json, this.now(), id);
   }
   setTenantStatus(id: string, status: TenantStatus) {
     this.db.prepare("UPDATE tenants SET status = ?, updated_at = ? WHERE id = ?").run(status, this.now(), id);

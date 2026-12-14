@@ -110,7 +110,9 @@ El repositorio ya trae la configuración:
 
 **Fase 3 terminada:** proyectos de clientes en el servidor (`/api/projects`, ficha con confirmación de privacidad, estados, buscador, duplicar, guardado automático), presupuesto orientativo y despiece (`quote/`, precios en `config/pricing.ts`, pestaña «Presupuesto»), modo presentación para la reunión, propuesta en PDF (`ui/pdf/`, jsPDF cargado bajo demanda) y exportación JSON. El admin solo ve recuentos de proyectos, nunca datos de clientes.
 
-**Tema «Piedra y luz»:** showroom oscuro con piedra veteada y acento ámbar LED en la landing, la app y el panel. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
+**Fase 4 (en curso, rama `fase-4`):** precios por empresa editables en `/admin` (ficha de la empresa → «Precios»; se guardan solo los valores cambiados en `tenants.pricing_json`, migración 3, y el resto sale de `config/pricing.ts`). El planificador de demostración hace una búsqueda ampliada para cumplir el triángulo de trabajo. 373 tests.
+
+**Tema «Piedra y luz»:** showroom oscuro con piedra veteada y acento ámbar LED en la app y el panel. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
 
 **Multi-tienda terminado:** acceso por tienda (cabecera «Acceder», cambio obligatorio de contraseña, menú de cuenta), clave de IA por tienda cifrada, cuotas y presupuesto por tienda, panel `/admin` con tiendas, consumo y actividad.
 
@@ -124,12 +126,12 @@ El repositorio ya trae la configuración:
 
 - [ ] Probar con una clave real: calidad de las propuestas, tiempos y coste por diseño (`logs/usage.jsonl`).
 - [ ] Construir la imagen Docker (`docker build -t marca-cocinas .`).
-- [ ] El planificador de demostración no cumple el triángulo de trabajo en algunas cocinas paralelas, con península y en una L de 400 × 260 (solo afecta al modo demo).
+- [ ] Modo demo (solo afecta a la demostración): el triángulo de trabajo sigue sin cumplirse con la ventana centrada en la pared del fregadero en una L de 360 × 260 y en penínsulas de 450 × 300, 500 × 320 y 500 × 350 (marcados con `it.skip` en `tests/demo-planner.test.ts`), y con la toma de agua en una pared corta en paralelas de 400 cm o más entre paredes. Arreglarlo exige cambiar reglas (placa en la península o frigorífico fuera del extremo).
 
 **Antes de publicar:**
 
 - [ ] Marca real en `config/brand.ts` (nombre, logo, colores, datos fiscales y de contacto, que salen en el PDF).
-- [ ] Precios reales en `config/pricing.ts` revisados con la empresa.
+- [ ] Precios reales revisados con la empresa: los comunes en `config/pricing.ts` y los propios de cada empresa en `/admin` → «Precios». Los muebles (fijo y €/cm) y los huecos de encimera aún no se editan en el panel.
 - [ ] Política de privacidad real en `brand.legal.privacyUrl` (se enlaza en la ficha del cliente).
 - [ ] Dominio con HTTPS y `.env` de producción (consulta el apartado «Desplegar» del README).
 
@@ -139,7 +141,7 @@ El repositorio ya trae la configuración:
 
 ### Ideas para después de la fase 3
 
-1. **Precios por empresa** editables desde el panel `/admin` (hoy son comunes, en `config/pricing.ts`).
+1. ~~**Precios por empresa**~~ (hecho en la fase 4). Queda poder editar también los precios de los muebles y de los huecos de encimera.
 2. **Varios diseñadores por empresa**, cada uno con su usuario, y proyectos compartidos dentro de la empresa.
 3. **Enviar la propuesta** al cliente desde la app (correo con el PDF adjunto) y registro de cuándo se presentó.
 

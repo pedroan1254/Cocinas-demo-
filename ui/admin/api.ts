@@ -43,6 +43,14 @@ export interface Tenant {
   updatedAt: string;
 }
 
+/** Árbol de precios (override parcial, valores por defecto o efectivos). Los porcentajes van como fracción (0,21 = 21 %). */
+export type PricingTree = { [key: string]: number | PricingTree };
+export interface TenantPricing {
+  override: PricingTree;
+  defaults: PricingTree;
+  effective: PricingTree;
+}
+
 export interface AdminConfig {
   allowedModels: string[];
   defaults: { limitDesignsDay: number; limitRefinesDay: number; limitVariantsDay: number };
@@ -142,5 +150,8 @@ export const api = {
     const qs = q.toString();
     return call<{ from: string; to: string; days: UsageDay[] }>("GET", `/tenants/${enc(id)}/usage${qs ? `?${qs}` : ""}`);
   },
+  pricing: (id: string) => call<TenantPricing>("GET", `/tenants/${enc(id)}/pricing`),
+  setPricing: (id: string, override: PricingTree) => call<TenantPricing>("PUT", `/tenants/${enc(id)}/pricing`, override),
+  resetPricing: (id: string) => call<TenantPricing>("DELETE", `/tenants/${enc(id)}/pricing`),
   audit: () => call<{ items: AuditItem[] }>("GET", "/audit").then((r) => r.items),
 };

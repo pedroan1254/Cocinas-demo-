@@ -185,3 +185,42 @@ export const PRICING: Pricing = {
     "mas-25000": { min: 25000, max: Number.POSITIVE_INFINITY },
   },
 };
+
+/** Override parcial de precios de una empresa: solo lo que cambia respecto a `PRICING` (valida `schema/pricing.ts`). */
+export interface PricingOverride {
+  vatRate?: number;
+  installRate?: number;
+  transport?: number;
+  rangeMargin?: number;
+  drawerExtra?: number;
+  golaPerMl?: number;
+  plinthPerMl?: number;
+  fillerPerCm?: number;
+  fronts?: { perM2?: number; finish?: Record<string, number>; doorStyle?: Record<string, number> };
+  handlePerFront?: Record<string, number>;
+  countertop?: { perMl?: Record<string, number>; defaultPerMl?: number; extraDepthPerMlPerCm?: number };
+  appliances?: Partial<Record<ApplianceKey, number>>;
+  lighting?: { ledPerMl?: number; spotEach?: number; pendantEach?: number };
+}
+
+const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Mezcla profunda: solo se toman números finitos ≥ 0 de claves que ya existen en la base. */
+function mergeNumbers<T>(base: T, over: unknown): T {
+  if (typeof base === "number") return (typeof over === "number" && Number.isFinite(over) && over >= 0 ? over : base) as T;
+  if (!isPlain(base) || !isPlain(over)) return base;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(base)) {
+    out[key] = mergeNumbers((base as Record<string, unknown>)[key], Object.prototype.hasOwnProperty.call(over, key) ? over[key] : undefined);
+  }
+  return out as T;
+}
+
+/**
+ * Precios completos de una empresa: `PRICING` con su override encima.
+ * Sirve también para leer el JSON que llega del servidor (los infinitos de `budgetRanges`
+ * no viajan en JSON y se conservan de `PRICING`). Código puro: navegador y servidor.
+ */
+export function resolvePricing(override?: unknown): Pricing {
+  return mergeNumbers(structuredClone(PRICING), override);
+}

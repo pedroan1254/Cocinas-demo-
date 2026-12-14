@@ -48,7 +48,7 @@ Al compilar, el plugin de [`vite.config.ts`](vite.config.ts) inyecta estos valor
 
 Después de cambiar la marca, revisa que `legal.privacyUrl` apunte a la política de privacidad real de la empresa y ejecuta `npm run build`.
 
-El catálogo de acabados (frentes, encimeras, suelos, azulejos, tiradores y presupuestos) está en [`config/catalog.ts`](config/catalog.ts), las medidas estándar y reglas de ergonomía en [`config/standards.ts`](config/standards.ts) y los **precios del presupuesto** en [`config/pricing.ts`](config/pricing.ts) (valores de ejemplo sin IVA: revísalos con la empresa).
+El catálogo de acabados (frentes, encimeras, suelos, azulejos, tiradores y presupuestos) está en [`config/catalog.ts`](config/catalog.ts), las medidas estándar y reglas de ergonomía en [`config/standards.ts`](config/standards.ts) y los **precios del presupuesto** en [`config/pricing.ts`](config/pricing.ts) (valores de ejemplo sin IVA: revísalos con la empresa). Son los valores por defecto: cada empresa puede cambiar los suyos desde el panel `/admin` (ficha de la empresa → «Precios»).
 
 > `config/brand.ts` se incluye en el navegador: **no pongas claves ni secretos en él.**
 
@@ -281,4 +281,8 @@ scripts/     Control de marca del build y utilidades de administración
 - **Modo presentación** para la reunión: visor a pantalla completa sin la interfaz técnica, vistas, día y noche, acabados en vivo, planta y presupuesto.
 - **Propuesta en PDF** para el cliente (portada, vistas 3D, planta, acabados, presupuesto y despiece opcional, con el aviso de IA en cada página) y exportación del diseño en **JSON**.
 
-**Siguiente (ideas).** Precios por empresa editables desde el panel, varios usuarios (diseñadores) por empresa, y enviar la propuesta al cliente desde la app.
+**Fase 4 (en curso).**
+- **Precios por empresa:** en el panel `/admin`, ficha de la empresa → «Precios», se cambian solo los valores que la empresa quiere distintos (IVA, montaje, transporte, frentes, encimeras, electrodomésticos, iluminación…). El resto sale de `config/pricing.ts`. La empresa recibe sus precios en `/api/auth/me`, y los usan el presupuesto, la presentación, el PDF y el total guardado del proyecto.
+- **Modo demostración:** el planificador busca otras posiciones para el fregadero, la placa y el frigorífico cuando la colocación normal no cumple el triángulo de trabajo.
+
+**Siguiente (ideas).** Varios usuarios (diseñadores) por empresa, y enviar la propuesta al cliente desde la app.

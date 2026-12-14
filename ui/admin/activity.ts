@@ -14,6 +14,8 @@ const ACTIONS: Record<string, string> = {
   "tenant.activate": "Activó la tienda",
   "tenant.key_set": "Guardó la clave de la cuenta de IA de",
   "tenant.key_remove": "Quitó la clave de la cuenta de IA de",
+  "tenant.pricing_set": "Cambió los precios de",
+  "tenant.pricing_reset": "Devolvió a los valores por defecto los precios de",
   "tenant.key_test": "Probó la conexión de la cuenta de IA de",
 };
 

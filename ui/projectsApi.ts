@@ -1,6 +1,7 @@
 import { KitchenDesignSchema, type KitchenDesign } from "../schema/design";
 import { estimateQuote } from "../quote";
 import { projectsJson } from "./api";
+import { getPricing } from "./pricingContext";
 import { isStatus, type ProjectStatusId } from "./projectStatus";
 
 /** Datos del cliente tal y como los devuelve el servidor (`null` = vacío). */
@@ -94,7 +95,7 @@ export function buildSaveBody(p: { title: string; status: ProjectStatusId; clien
     title: p.title,
     client,
     design: p.design,
-    quoteTotal: p.design ? Math.round(estimateQuote(p.design).total * 100) / 100 : null,
+    quoteTotal: p.design ? Math.round(estimateQuote(p.design, undefined, getPricing()).total * 100) / 100 : null,
     status: p.status,
   };
 }
