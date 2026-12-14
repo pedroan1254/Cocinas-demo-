@@ -1,17 +1,14 @@
 import { brand } from "../../config/brand";
 import { ApiError, login, type SessionInfo } from "../api";
 import { h, svgIcon } from "../dom";
-import { ICONS } from "../icons";
 import { hidePassword, passwordField } from "./passwordField";
 
-export interface LoginDialogOpts {
+export interface LoginScreenOpts {
   onSuccess: (info: SessionInfo) => void;
-  /** El usuario cierra el diálogo sin entrar. */
-  onDismiss: () => void;
 }
 
-/** Diálogo modal de acceso de tiendas. */
-export function createLoginDialog(opts: LoginDialogOpts) {
+/** Pantalla de acceso a pantalla completa: es la entrada de la aplicación cuando no hay sesión. */
+export function createLoginScreen(host: HTMLElement, opts: LoginScreenOpts) {
   const user = h("input", {
     id: "login-user",
     name: "username",
@@ -24,31 +21,32 @@ export function createLoginDialog(opts: LoginDialogOpts) {
     maxlength: 100,
   });
   const pw = passwordField({ label: "Contraseña", name: "password", autocomplete: "current-password" });
-  const error = h("p", { class: "auth-error", "aria-live": "polite", "data-error": "" });
+  const error = h("p", { class: "auth-error", "aria-live": "polite" });
   const submit = h("button", { type: "submit", class: "btn btn--primary btn--lg auth-submit" }, h("span", { class: "auth-submit__label" }, "Entrar"));
-  const cancel = h("button", { type: "button", class: "btn btn--ghost", onclick: () => dialog.close() }, "Cancelar");
 
   const form = h(
     "form",
-    { class: "auth-form", novalidate: true },
+    { class: "auth-form login__form", novalidate: true },
     h("div", { class: "field" }, h("label", { class: "field__label", for: "login-user" }, "Usuario"), user),
     pw.root,
     error,
-    h("div", { class: "auth-actions" }, cancel, submit),
+    submit,
   );
-  const dialog = h(
-    "dialog",
-    { class: "auth-dialog", "aria-labelledby": "login-title", "aria-describedby": "login-desc" },
+
+  host.replaceChildren(
+    h("div", { class: "login__glow", "aria-hidden": "true" }),
     h(
       "div",
-      { class: "auth-dialog__body" },
-      h("div", { class: "auth-dialog__icon", "aria-hidden": "true" }, svgIcon(ICONS.user, "icon")),
-      h("h2", { id: "login-title", class: "auth-dialog__title" }, "Accede a tu tienda"),
-      h("p", { id: "login-desc", class: "auth-dialog__lead" }, `Entra con el usuario y la contraseña que te ha dado ${brand.name} para diseñar cocinas.`),
+      { class: "login__panel" },
+      h("div", { class: "login__brand" }, h("span", { class: "brand__logo" }, svgIcon(brand.logoSvg, "brand__logo-svg")), h("span", { class: "login__brand-name" }, brand.productName)),
+      h("span", { class: "login__line", "aria-hidden": "true" }),
+      h("h1", { id: "login-title", class: "login__title" }, "Acceso para diseñadores"),
+      h("p", { class: "login__lead" }, `Entra con el usuario y la contraseña de tu empresa para preparar las cocinas de tus clientes.`),
       form,
+      h("p", { class: "login__foot" }, `¿Sin acceso? Contacta con ${brand.name}.`),
     ),
   );
-  document.body.append(dialog);
+  host.setAttribute("aria-labelledby", "login-title");
 
   let busy = false;
   const setBusy = (b: boolean) => {
@@ -77,8 +75,8 @@ export function createLoginDialog(opts: LoginDialogOpts) {
     try {
       const info = await login(username, pw.input.value);
       pw.input.value = "";
+      hidePassword(pw);
       setBusy(false);
-      dialog.close("ok");
       opts.onSuccess(info);
     } catch (err) {
       setBusy(false);
@@ -86,24 +84,17 @@ export function createLoginDialog(opts: LoginDialogOpts) {
       pw.input.select();
     }
   });
-  dialog.addEventListener("close", () => {
-    pw.input.value = "";
-    hidePassword(pw);
-    if (dialog.returnValue !== "ok") opts.onDismiss();
-    dialog.returnValue = "";
-  });
-  dialog.addEventListener("cancel", (e) => {
-    if (busy) e.preventDefault();
-  });
 
   return {
-    open() {
-      if (dialog.open) return;
+    /** Prepara la pantalla para mostrarla de nuevo (tras cerrar sesión o caducar). */
+    reset() {
+      pw.input.value = "";
+      hidePassword(pw);
       showError("");
       setBusy(false);
-      dialog.showModal();
-      user.focus();
     },
-    isOpen: () => dialog.open,
+    focus: () => user.focus(),
   };
 }
+
+export type LoginScreen = ReturnType<typeof createLoginScreen>;

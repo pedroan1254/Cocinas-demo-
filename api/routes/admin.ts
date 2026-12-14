@@ -107,6 +107,11 @@ export function adminRouter(ctx: Ctx) {
     notes: t.notes,
     user: user ? { username: user.username, mustChangePassword: user.mustChangePassword, lastLoginAt: user.lastLoginAt ? new Date(user.lastLoginAt).toISOString() : null } : null,
     usage: { today, month },
+    // Solo recuentos: el admin interno no ve los datos personales de los clientes de la empresa.
+    projects: (() => {
+      const st = store.projectStats(t.id);
+      return { total: st.total, byStatus: st.byStatus, lastUpdatedAt: st.lastUpdatedAt ? new Date(st.lastUpdatedAt).toISOString() : null };
+    })(),
     createdAt: new Date(t.createdAt).toISOString(),
     updatedAt: new Date(t.updatedAt).toISOString(),
   });

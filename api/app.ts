@@ -22,6 +22,7 @@ import { LoginGuard } from "./auth/loginGuard";
 import { SessionManager } from "./auth/sessions";
 import { openDb } from "./db";
 import { Store, type TenantRow, type UsageKind } from "./db/store";
+import { projectsRouter } from "./routes/projects";
 import { adminRouter } from "./routes/admin";
 import { authRouter } from "./routes/auth";
 import { requireTenant, tenantQuota, type Ctx } from "./routes/context";
@@ -98,6 +99,11 @@ export function createApp(deps: AppDeps) {
       crossOriginEmbedderPolicy: false,
     }),
   );
+  // Herramienta interna: nada se indexa.
+  app.use((_req, res, next) => {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    next();
+  });
   app.use(
     compression({
       // El diseño se envía como flujo de progreso: no se comprime para no retrasarlo.
@@ -135,6 +141,8 @@ export function createApp(deps: AppDeps) {
     next();
   });
 
+  // Un diseño completo puede rozar los 64 kb: solo los proyectos admiten cuerpos mayores.
+  app.use("/api/projects", express.json({ limit: "512kb" }));
   app.use("/api", express.json({ limit: "64kb" }));
 
   app.use("/api/auth", authRouter(ctx));
@@ -368,6 +376,8 @@ export function createApp(deps: AppDeps) {
     }
   });
 
+  app.use("/api/projects", needTenant, projectsRouter(ctx));
+
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: MESSAGES.notFound });
   });
@@ -382,6 +392,11 @@ export function createApp(deps: AppDeps) {
     app.use(express.static(dir, { maxAge: "1h", index: false }));
     app.use((req, res, next) => {
       if ((req.method !== "GET" && req.method !== "HEAD") || req.path.startsWith("/api")) return next();
+      // Rutas que parecen archivos (con extensión) y no existen: 404, no el HTML de la app.
+      if (/\.[a-z0-9]{1,8}$/i.test(req.path)) {
+        res.status(404).type("text/plain").send("No encontrado");
+        return;
+      }
       res.setHeader("Cache-Control", "no-cache");
       if (req.path === "/admin" || req.path.startsWith("/admin/")) {
         res.setHeader("X-Robots-Tag", "noindex, nofollow");

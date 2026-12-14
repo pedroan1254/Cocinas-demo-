@@ -87,6 +87,48 @@ export interface TenantCreate {
 
 export type TenantPatch = Partial<Pick<TenantRow, "name" | "contactEmail" | "contactPhone" | "aiModel" | "limitDesignsDay" | "limitRefinesDay" | "limitVariantsDay" | "monthlyBudgetUsd" | "notes">>;
 
+export const PROJECT_STATUSES = ["borrador", "presentado", "aceptado", "descartado"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/** Proyecto de un cliente final de la empresa. `designJson` solo viene al pedir el detalle. */
+export interface ProjectRow {
+  id: string;
+  tenantId: string;
+  title: string;
+  clientName: string;
+  clientPhone: string | null;
+  clientEmail: string | null;
+  clientAddress: string | null;
+  clientNotes: string | null;
+  privacyInformedAt: number;
+  designSummary: string;
+  hasDesign: boolean;
+  quoteTotal: number | null;
+  status: ProjectStatus;
+  createdAt: number;
+  updatedAt: number;
+  designJson?: string | null;
+}
+
+export interface ProjectInput {
+  title: string;
+  clientName: string;
+  clientPhone: string | null;
+  clientEmail: string | null;
+  clientAddress: string | null;
+  clientNotes: string | null;
+  designJson: string | null;
+  designSummary: string;
+  quoteTotal: number | null;
+  status: ProjectStatus;
+}
+
+export interface ProjectStats {
+  total: number;
+  byStatus: Record<ProjectStatus, number>;
+  lastUpdatedAt: number | null;
+}
+
 type Rec = Record<string, any>;
 
 const mapAdmin = (r: Rec): AdminRow => ({ id: r.id, email: r.email, passwordHash: r.password_hash, createdAt: r.created_at, lastLoginAt: r.last_login_at });
@@ -124,6 +166,33 @@ const mapSession = (r: Rec): SessionRow => ({
   expiresAt: r.expires_at,
   lastSeenAt: r.last_seen_at,
 });
+
+const mapProject = (r: Rec): ProjectRow => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  title: r.title,
+  clientName: r.client_name,
+  clientPhone: r.client_phone,
+  clientEmail: r.client_email,
+  clientAddress: r.client_address,
+  clientNotes: r.client_notes,
+  privacyInformedAt: r.privacy_informed_at,
+  designSummary: r.design_summary,
+  hasDesign: r.has_design === 1,
+  quoteTotal: r.quote_total,
+  status: r.status,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+  ...(r.design_json !== undefined ? { designJson: r.design_json } : {}),
+});
+
+/** Columnas sin el JSON del diseño (que pesa), con un indicador de si lo tiene. */
+/** Minúsculas y sin acentos, para buscar «alvaro» y encontrar «Álvaro». */
+export function foldText(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+const PROJECT_LIGHT = "id, tenant_id, title, client_name, client_phone, client_email, client_address, client_notes, privacy_informed_at, design_summary, design_json IS NOT NULL AS has_design, quote_total, status, created_at, updated_at";
 
 const PATCH_COLUMNS: Record<keyof TenantPatch, string> = {
   name: "name",
@@ -325,6 +394,64 @@ export class Store {
       outputTokens: r.output_tokens as number,
       costUsd: round(r.cost),
     }));
+  }
+
+  /* ---------- proyectos de clientes (siempre acotados a la empresa) ---------- */
+  createProject(tenantId: string, p: ProjectInput): ProjectRow {
+    const id = randomUUID();
+    const now = this.now();
+    this.db
+      .prepare(
+        `INSERT INTO projects (id, tenant_id, title, client_name, client_phone, client_email, client_address, client_notes, privacy_informed_at,
+          design_json, design_summary, quote_total, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(id, tenantId, p.title, p.clientName, p.clientPhone, p.clientEmail, p.clientAddress, p.clientNotes, now, p.designJson, p.designSummary, p.quoteTotal, p.status, now, now);
+    return this.getProject(tenantId, id)!;
+  }
+  /** Detalle con el diseño. Devuelve null si no existe o es de otra empresa. */
+  getProject(tenantId: string, id: string): ProjectRow | null {
+    const r = this.db.prepare("SELECT *, design_json IS NOT NULL AS has_design FROM projects WHERE id = ? AND tenant_id = ?").get(id, tenantId);
+    return r ? mapProject(r) : null;
+  }
+  /** Reemplaza los datos del proyecto. Devuelve null si no existe o es de otra empresa. */
+  updateProject(tenantId: string, id: string, p: ProjectInput): ProjectRow | null {
+    const res = this.db
+      .prepare(
+        `UPDATE projects SET title = ?, client_name = ?, client_phone = ?, client_email = ?, client_address = ?, client_notes = ?,
+          design_json = ?, design_summary = ?, quote_total = ?, status = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`,
+      )
+      .run(p.title, p.clientName, p.clientPhone, p.clientEmail, p.clientAddress, p.clientNotes, p.designJson, p.designSummary, p.quoteTotal, p.status, this.now(), id, tenantId);
+    return res.changes ? this.getProject(tenantId, id) : null;
+  }
+  /** Lista ligera (sin diseño), más recientes primero; `q` filtra por nombre del cliente o título. */
+  listProjects(tenantId: string, opts: { q?: string; limit?: number } = {}): ProjectRow[] {
+    const limit = opts.limit ?? 200;
+    const rows = this.db
+      .prepare(`SELECT ${PROJECT_LIGHT} FROM projects WHERE tenant_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT 1000`)
+      .all(tenantId)
+      .map(mapProject);
+    // SQLite solo ignora mayúsculas en ASCII: la búsqueda sin acentos se hace aquí (máximo 1000 filas por empresa).
+    const needle = opts.q ? foldText(opts.q) : "";
+    const found = needle ? rows.filter((p) => foldText(p.clientName).includes(needle) || foldText(p.title).includes(needle)) : rows;
+    return found.slice(0, limit);
+  }
+  countProjects(tenantId: string): number {
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM projects WHERE tenant_id = ?").get(tenantId) as Rec).n;
+  }
+  deleteProject(tenantId: string, id: string): boolean {
+    return this.db.prepare("DELETE FROM projects WHERE id = ? AND tenant_id = ?").run(id, tenantId).changes > 0;
+  }
+  /** Recuentos para el panel de admin (sin datos personales). */
+  projectStats(tenantId: string): ProjectStats {
+    const rows = this.db.prepare("SELECT status, COUNT(*) AS n, MAX(updated_at) AS last FROM projects WHERE tenant_id = ? GROUP BY status").all(tenantId) as Rec[];
+    const byStatus = { borrador: 0, presentado: 0, aceptado: 0, descartado: 0 } as Record<ProjectStatus, number>;
+    let last: number | null = null;
+    for (const r of rows) {
+      byStatus[r.status as ProjectStatus] = r.n;
+      last = Math.max(last ?? 0, r.last);
+    }
+    return { total: Object.values(byStatus).reduce((a, b) => a + b, 0), byStatus, lastUpdatedAt: last };
   }
 
   /* ---------- auditoría ---------- */

@@ -42,12 +42,14 @@
 
 /* ---------- Chat ---------- */
 .ws-tabpanel--chat {
+  min-width: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .chat {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -237,6 +239,8 @@
 
 /* Sugerencias */
 .chat__chips {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   gap: 8px;
   padding: 10px 14px 6px;

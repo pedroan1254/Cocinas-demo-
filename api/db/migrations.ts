@@ -72,4 +72,27 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 2,
+    sql: `
+      CREATE TABLE projects (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        client_name TEXT NOT NULL,
+        client_phone TEXT,
+        client_email TEXT,
+        client_address TEXT,
+        client_notes TEXT,
+        privacy_informed_at INTEGER NOT NULL,
+        design_json TEXT,
+        design_summary TEXT NOT NULL DEFAULT '',
+        quote_total REAL,
+        status TEXT NOT NULL DEFAULT 'borrador' CHECK (status IN ('borrador','presentado','aceptado','descartado')),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_projects_tenant_updated ON projects(tenant_id, updated_at);
+    `,
+  },
 ];

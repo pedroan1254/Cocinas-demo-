@@ -161,7 +161,7 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
           "button",
           {
             type: "button",
-            class: "btn btn--ghost btn--sm",
+            class: "btn btn--ghost btn--sm opening__remove",
             onclick: () => {
               req.room.openings.splice(i, 1);
               renderOpenings();

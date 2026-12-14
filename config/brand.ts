@@ -1,6 +1,6 @@
 /**
  * Configuración de marca. ÚNICO archivo que hay que tocar para personalizar
- * nombre, logotipo, colores, textos legales, SEO y datos del negocio.
+ * nombre, logotipo, colores, textos legales y datos del negocio.
  *
  * Este archivo se incluye en el navegador: no pongas aquí claves ni secretos.
  */
@@ -38,12 +38,8 @@ export interface BrandConfig {
     warning: string;
     success: string;
   };
+  /** Solo el color de la barra del navegador: la app es privada y no se indexa. */
   seo: {
-    siteUrl: string;
-    title: string;
-    description: string;
-    ogImage: string;
-    locale: string;
     themeColor: string;
   };
   business: {
@@ -101,12 +97,6 @@ export const brand: BrandConfig = {
     success: "#86D6A4",
   },
   seo: {
-    siteUrl: "https://www.ejemplo-marca.es",
-    title: `${NAME} Cocinas · Diseña tu cocina en 3D con IA a partir de tus medidas`,
-    description:
-      "Introduce las medidas de tu cocina y Nova, nuestra diseñadora con inteligencia artificial, te propone una distribución real en 3D: módulos, electrodomésticos y acabados. Gratis y sin compromiso.",
-    ogImage: "/og-image.png",
-    locale: "es_ES",
     themeColor: "#131416",
   },
   business: {

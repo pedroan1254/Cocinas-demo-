@@ -18,6 +18,8 @@ function raise(host: HTMLElement) {
 
 const OBSTACLES = "button, a[href], input, select, textarea, summary, [role='tab'], [role='menuitem'], [role='button']";
 const GAP = 12;
+/** Móvil o móvil apaisado: los avisos van abajo. */
+const COMPACT = "(max-width: 640px), (max-height: 500px) and (orientation: landscape)";
 
 interface Box {
   l: number;
@@ -57,8 +59,18 @@ function place(host: HTMLElement) {
   if (inView && host.style.inset && boxes.every((b) => overlap({ l: cur.left - 4, t: cur.top - 4, r: cur.right + 4, b: cur.bottom + 4 }, b) === 0)) return;
   const xs = [vw - w - GAP, (vw - w) / 2, GAP].map((x) => Math.max(GAP / 2, Math.round(x)));
   const maxY = Math.max(top0, vh - h - GAP);
-  let best = { x: xs[0]!, y: top0, area: Infinity };
-  search: for (let y = top0; y <= maxY + 0.5; y += 8) {
+  // En móvil se busca de abajo arriba: así no tapan el título ni la barra de acciones.
+  const bottomFirst = window.matchMedia(COMPACT).matches;
+  let best = { x: xs[0]!, y: bottomFirst ? maxY : top0, area: Infinity };
+  const ys: number[] = [];
+  // En móvil solo se consideran huecos de la zona baja (nunca encima del título ni de la barra de acciones).
+  const minY = bottomFirst ? Math.max(top0, Math.round(vh * 0.55)) : top0;
+  for (let y = minY; y <= maxY + 0.5; y += 8) ys.push(y);
+  if (bottomFirst) {
+    ys.reverse();
+    if (ys[0] !== maxY) ys.unshift(maxY);
+  }
+  search: for (const y of ys) {
     for (const x of xs) {
       const area = boxes.reduce((n, b) => n + overlap({ l: x - 4, t: y - 4, r: x + w + 4, b: y + h + 4 }, b), 0);
       if (area < best.area) best = { x, y, area };
