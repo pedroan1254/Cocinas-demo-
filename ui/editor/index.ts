@@ -82,7 +82,7 @@ export function createEditor(opts: EditorOptions) {
   /* ---------- Barra de edición y conmutador ---------- */
   const toggleBtn = h(
     "button",
-    { type: "button", class: "btn btn--ghost btn--sm ed-toggle", "aria-pressed": "false", "aria-label": "Editar muebles", onclick: () => setActive(!active) },
+    { type: "button", class: "btn btn--quiet btn--sm ed-toggle", "aria-pressed": "false", "aria-label": "Editar muebles", onclick: () => setActive(!active) },
     svgIcon(ICONS.edit),
     h("span", { class: "ed-toggle__long" }, "Editar muebles"),
     h("span", { class: "ed-toggle__short", "aria-hidden": "true" }, "Editar"),

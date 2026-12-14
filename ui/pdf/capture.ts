@@ -43,10 +43,10 @@ async function svgToPng(svg: string, width: number, height: number, background: 
   }
 }
 
-/** Logo de la marca en PNG (color de acento, fondo transparente). */
+/** Logo de la marca en PNG (grafito, fondo transparente). */
 export async function rasterizeLogo(size = 256): Promise<RasterImage | null> {
   try {
-    let svg = brand.logoSvg.replace(/currentColor/g, brand.colors.accent);
+    let svg = brand.logoSvg.replace(/currentColor/g, brand.colors.primary);
     if (!/xmlns=/.test(svg)) svg = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
     svg = svg.replace("<svg ", `<svg width="${size}" height="${size}" `);
     return await svgToPng(svg, size, size, null);
@@ -55,8 +55,8 @@ export async function rasterizeLogo(size = 256): Promise<RasterImage | null> {
   }
 }
 
-/** Colores de la planta para papel blanco (la interfaz usa el tema oscuro). */
-const PAPER_VARS = `.fp{--fp-ink:#1d211f;--fp-muted:#555b57;--fp-line:#cfc7b9;--fp-surface:#ffffff;--fp-stone:#ece6dc;--fp-accent:#b07a1c;--fp-accent-soft:#f6ead3;--fp-dim:#a2492f;--fp-water:#1f6aa5;--fp-drain:#5d636c;--fp-extract:#a56a00;font-family:Helvetica,Arial,sans-serif}`;
+/** Colores de la planta para papel blanco: grafito, gris y azul tinta (los de la lámina en pantalla). */
+const PAPER_VARS = `.fp{--fp-ink:#1c1d1f;--fp-muted:#5e615f;--fp-line:#e3e1dc;--fp-surface:#ffffff;--fp-stone:#f0efeb;--fp-accent:#2f5d8a;--fp-accent-soft:#e8eef5;--fp-dim:#2f5d8a;--fp-water:#2f74b5;--fp-drain:#7a7f86;--fp-extract:#a8711a;font-family:Helvetica,Arial,sans-serif}`;
 
 /** Planta acotada rasterizada, nítida (≥ 2x respecto a su tamaño en el papel) y con colores de papel. */
 export async function rasterizePlan(design: KitchenDesign, title: string, width = 2200): Promise<RasterImage | null> {

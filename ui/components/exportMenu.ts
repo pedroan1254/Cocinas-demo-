@@ -17,7 +17,7 @@ export function createExportMenu(items: ExportItem[]) {
   const panel = h("div", { class: "menu__panel", id: panelId, hidden: true });
   const trigger = h(
     "button",
-    { type: "button", class: "btn btn--soft btn--sm menu__trigger", "aria-expanded": "false", "aria-controls": panelId },
+    { type: "button", class: "btn btn--ghost btn--sm menu__trigger", "aria-expanded": "false", "aria-controls": panelId },
     svgIcon(ICONS.download),
     h("span", {}, "Exportar"),
     svgIcon(ICONS.chevron, "icon menu__chevron"),

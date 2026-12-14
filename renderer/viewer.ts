@@ -19,9 +19,13 @@ export interface ViewerOptions {
 }
 
 const CM = 0.01;
-/** Fondo del modo «Luz de día» (grafito azulado claro) y del modo «Showroom» (grafito cálido). */
-const DAY_BG = "#3A3F47";
-const SHOWROOM_BG = "#16171A";
+/** Fondo del modo «Estudio» (degradado vertical claro) y del modo «Ambiente» (gris carbón liso). */
+const STUDIO_TOP = "#F2F1EE";
+const STUDIO_BOTTOM = "#DEDCD7";
+const AMBIENT_BG = "#2A2C30";
+/** Curva de aparición y de llegada de la cámara: cubic-bezier(.16, 1, .3, 1). */
+const EASE_OUT = cubicBezier(0.16, 1, 0.3, 1);
+const FADE_MS = 420;
 const ACCENT = "#E9B872";
 /** Normal hacia el interior de cada pared (mundo). */
 const INWARD: Record<"A" | "B" | "C" | "D", [number, number]> = { A: [0, 1], B: [-1, 0], C: [0, -1], D: [1, 0] };
@@ -40,16 +44,23 @@ export class KitchenViewer {
   private kitchen: BuiltKitchen | null = null;
   private design: KitchenDesign | null = null;
   private materials: Materials | null = null;
-  private hemi = new THREE.HemisphereLight("#FFF8F0", "#B9A58F", 0.3);
-  private sun = new THREE.DirectionalLight("#FFF3E2", 2.4);
+  private hemi = new THREE.HemisphereLight("#FFFFFF", "#DAD7D2", 0.5);
+  private sun = new THREE.DirectionalLight("#FFF4E8", 2.2);
+  private fill = new THREE.DirectionalLight("#F3F5FA", 0.5);
   private nightLights = new THREE.Group();
-  /** `night` = modo «Showroom» (por defecto); falso = «Luz de día». */
-  private night = true;
-  private nightK = 1;
+  private ground = new THREE.Group();
+  private bgCanvas = document.createElement("canvas");
+  private bgTex: THREE.CanvasTexture;
+  private bgK = -1;
+  /** `night` = modo «Ambiente» (antes «Noche»); falso = «Estudio», el modo por defecto. */
+  private night = false;
+  private nightK = 0;
   private frame = 0;
   private needsRender = true;
   private animating = new Set<OpenableRuntime>();
-  private camTween: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t: number } | null = null;
+  private camTween: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t: number; dur: number; preset?: ViewPreset } | null = null;
+  /** Vista que se mantiene encuadrada al cambiar el tamaño mientras el usuario no mueva la cámara. */
+  private autoFrame: ViewPreset | null = null;
   private resizeObserver: ResizeObserver;
   private raycaster = new THREE.Raycaster();
   private pointer = { x: 0, y: 0, down: 0, id: -1 };
@@ -71,10 +82,10 @@ export class KitchenViewer {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.VSMShadowMap;
     const canvas = this.renderer.domElement;
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Vista 3D interactiva de la cocina");
@@ -89,6 +100,7 @@ export class KitchenViewer {
     this.controls.minDistance = 1.2;
     this.controls.screenSpacePanning = true;
     this.controls.addEventListener("change", () => this.requestRender());
+    this.controls.addEventListener("start", () => (this.autoFrame = null));
     this.controls.listenToKeyEvents(container);
     this.controls.keyPanSpeed = 20;
 
@@ -96,14 +108,28 @@ export class KitchenViewer {
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.envTex;
-    this.scene.background = new THREE.Color(SHOWROOM_BG);
+    // Fondo: degradado vertical en un lienzo pequeño; se redibuja al cambiar de modo.
+    this.bgCanvas.width = 2;
+    this.bgCanvas.height = 256;
+    this.bgTex = new THREE.CanvasTexture(this.bgCanvas);
+    this.bgTex.colorSpace = THREE.SRGBColorSpace;
+    this.scene.background = this.bgTex;
+    this.paintBackground(0);
 
     this.sun.castShadow = true;
+    this.fill.castShadow = true;
+    this.fill.shadow.mapSize.set(1024, 1024);
+    this.fill.shadow.radius = 8;
+    this.fill.shadow.blurSamples = 16;
+    this.fill.shadow.bias = -0.0004;
+    this.fill.shadow.normalBias = 0.03;
     const isSmall = Math.min(window.innerWidth, window.innerHeight) < 700;
     this.sun.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.035;
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.nightLights, this.measureGroup, this.highlightGroup);
+    this.sun.shadow.radius = 7;
+    this.sun.shadow.blurSamples = 16;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.fill, this.fill.target, this.ground, this.nightLights, this.measureGroup, this.highlightGroup);
 
     this.measureLabel = document.createElement("div");
     this.measureLabel.className = "viewer-measure-label";
@@ -140,6 +166,7 @@ export class KitchenViewer {
     this.lib.apply(materials);
     this.rebuild();
     if (firstTime || roomChanged) this.setView("perspective", true);
+    if (firstTime) this.playEntrance();
   }
 
   /** Cambia acabados en vivo. Solo reconstruye la geometría si cambia el tipo de puerta o el tirador. */
@@ -198,8 +225,48 @@ export class KitchenViewer {
     return this.night;
   }
 
+  /** Aparición de la cocina: fundido de 420 ms y cámara que llega con la misma curva. */
+  private playEntrance() {
+    if (this.opts.reducedMotion) return;
+    const canvas = this.renderer.domElement;
+    canvas.style.transition = "none";
+    canvas.style.opacity = "0";
+    void canvas.offsetWidth;
+    requestAnimationFrame(() => {
+      if (this.disposed) return;
+      canvas.style.transition = `opacity ${FADE_MS}ms cubic-bezier(.16,1,.3,1)`;
+      canvas.style.opacity = "1";
+    });
+    // La cámara parte algo más lejos y alta, y llega a su posición.
+    const to = this.camera.position.clone();
+    const target = this.controls.target.clone();
+    const from = to.clone().sub(target).multiplyScalar(1.14).add(target);
+    from.y += 0.25;
+    this.camera.position.copy(from);
+    this.camTween = { from, to, tFrom: target.clone(), tTo: target, t: 0, dur: 0.6, preset: "perspective" };
+    this.controls.update();
+  }
+
   setView(preset: ViewPreset, instant = false) {
-    if (!this.design) return;
+    const pose = this.viewPose(preset);
+    if (!pose) return;
+    const { pos, target, fit } = pose;
+    this.autoFrame = preset === "perspective" ? preset : null;
+    this.controls.maxDistance = fit * 2.2;
+    if (instant || this.opts.reducedMotion) {
+      this.camTween = null;
+      this.camera.position.copy(pos);
+      this.controls.target.copy(target);
+      this.controls.update();
+    } else {
+      this.camTween = { from: this.camera.position.clone(), to: pos, tFrom: this.controls.target.clone(), tTo: target, t: 0, dur: 0.6, preset };
+    }
+    this.requestRender();
+  }
+
+  /** Posición de cámara y objetivo de una vista, según el tamaño actual del visor. */
+  private viewPose(preset: ViewPreset) {
+    if (!this.design) return null;
     const { length: L, width: W, height: H } = this.design.room;
     const l = L * CM;
     const w = W * CM;
@@ -234,15 +301,7 @@ export class KitchenViewer {
       }
       pos = new THREE.Vector3(l / 2 + Math.sin(ang) * fit * 0.88, fit * 0.62, w / 2 + Math.cos(ang) * fit * 0.88);
     }
-    this.controls.maxDistance = fit * 2.2;
-    if (instant || this.opts.reducedMotion) {
-      this.camera.position.copy(pos);
-      this.controls.target.copy(target);
-      this.controls.update();
-    } else {
-      this.camTween = { from: this.camera.position.clone(), to: pos, tFrom: this.controls.target.clone(), tTo: target, t: 0 };
-    }
-    this.requestRender();
+    return { pos, target, fit };
   }
 
   /** Abre o cierra todo. Devuelve el nuevo estado. */
@@ -293,6 +352,7 @@ export class KitchenViewer {
       tween: this.camTween,
       highlight: this.highlightGroup.visible,
       measure: this.measureGroup.visible,
+      auto: this.autoFrame,
     };
     this.camTween = null;
     this.highlightGroup.visible = false;
@@ -322,7 +382,9 @@ export class KitchenViewer {
       this.highlightGroup.visible = saved.highlight;
       this.measureGroup.visible = saved.measure;
       this.camTween = saved.tween;
+      this.autoFrame = null;
       this.resize();
+      this.autoFrame = saved.auto;
       this.controls.update();
       this.render();
     }
@@ -338,6 +400,8 @@ export class KitchenViewer {
     this.geo.dispose();
     this.lib.dispose();
     this.envTex.dispose();
+    this.bgTex.dispose();
+    this.clearGround();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.measureLabel.remove();
@@ -367,74 +431,151 @@ export class KitchenViewer {
     const { length: L, width: W, height: H } = this.design.room;
     this.roomSize.set(L * CM, H * CM, W * CM);
     this.placeSun();
+    this.buildGround();
     this.buildNightLights();
     this.clearMeasure();
     this.highlight(this.highlightId && selectionBox(this.design, this.highlightId) ? this.highlightId : null);
     this.requestRender();
   }
 
+  /** Luz de estudio: alta y lateral, con sombras suaves; relleno suave desde el lado contrario. */
   private placeSun() {
     const { x: l, y: h, z: w } = this.roomSize;
-    const center = new THREE.Vector3(l / 2, 0.6, w / 2);
-    const win = this.kitchen?.windows[0];
-    const pos = win
-      ? win.center.clone().add(win.outward.clone().multiplyScalar(3.2)).add(new THREE.Vector3(0.8, 1.6, 0))
-      : new THREE.Vector3(-l * 0.4, h * 2.2, w * 1.4);
-    this.sun.position.copy(pos);
+    const center = new THREE.Vector3(l / 2, 0.5, w / 2);
+    const R = Math.max(l, w) + 1.5;
+    this.sun.position.set(center.x - R * 0.55, h + R * 0.9, center.z + R * 0.7);
     this.sun.target.position.copy(center);
+    // Relleno frontal con sombras suaves: marca el contorno de los muebles altos y los encuentros con la pared.
+    let fx = 0;
+    let fz = 0;
+    for (const r of this.design?.runs ?? []) {
+      const n = INWARD[r.wall];
+      fx += n[0] * (r.end - r.start);
+      fz += n[1] * (r.end - r.start);
+    }
+    const fl = Math.hypot(fx, fz);
+    if (fl < 1) {
+      fx = 0.3;
+      fz = 1;
+    } else {
+      fx /= fl;
+      fz /= fl;
+    }
+    this.fill.position.set(center.x + fx * R, h * 0.35 + R * 0.55, center.z + fz * R);
+    this.fill.target.position.copy(center);
+    this.fill.shadow.camera.left = -(0.5 * Math.hypot(l, w) + 1.2);
+    this.fill.shadow.camera.right = 0.5 * Math.hypot(l, w) + 1.2;
+    this.fill.shadow.camera.top = 0.5 * Math.hypot(l, w) + 1.2;
+    this.fill.shadow.camera.bottom = -(0.5 * Math.hypot(l, w) + 1.2);
+    this.fill.shadow.camera.near = 0.5;
+    this.fill.shadow.camera.far = this.fill.position.distanceTo(center) + 0.5 * Math.hypot(l, w) * 2 + 2.4;
+    this.fill.shadow.camera.updateProjectionMatrix();
     const cam = this.sun.shadow.camera;
-    const r = Math.max(l, w) * 0.9 + 1;
+    const r = 0.5 * Math.hypot(l, w) + 1.2;
     cam.left = -r;
     cam.right = r;
     cam.top = r;
     cam.bottom = -r;
-    cam.near = 0.1;
-    cam.far = pos.distanceTo(center) + r * 2;
+    cam.near = 0.5;
+    cam.far = this.sun.position.distanceTo(center) + r * 2;
     cam.updateProjectionMatrix();
+    // Las paredes no proyectan sombra: con la luz de fuera taparían media estancia.
+    for (const w2 of this.kitchen?.walls ?? []) w2.group.traverse((o) => ((o as THREE.Mesh).castShadow = false));
   }
 
+  /** Sombra de contacto: plano que solo recibe sombra y una penumbra suave alrededor de la estancia. */
+  private buildGround() {
+    this.clearGround();
+    const { x: l, z: w } = this.roomSize;
+    const catcher = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
+      new THREE.ShadowMaterial({ color: "#1B1A18", opacity: 0.18 }),
+    );
+    catcher.position.set(l / 2, -0.004, w / 2);
+    catcher.receiveShadow = true;
+    catcher.renderOrder = -2;
+    // Penumbra horneada: rectángulo de la estancia desenfocado, que se funde a transparente.
+    const m = 1.8;
+    const tex = haloTexture(l, w, m);
+    const halo = new THREE.Mesh(
+      new THREE.PlaneGeometry(l + m * 2, w + m * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }),
+    );
+    halo.position.set(l / 2, -0.003, w / 2);
+    halo.renderOrder = -1;
+    this.ground.add(catcher, halo);
+  }
+
+  private clearGround() {
+    for (const child of [...this.ground.children]) {
+      this.ground.remove(child);
+      const m = child as THREE.Mesh;
+      m.geometry.dispose();
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    }
+  }
+
+  private paintBackground(k: number) {
+    if (this.bgK === k) return;
+    this.bgK = k;
+    const ctx = this.bgCanvas.getContext("2d")!;
+    const amb = new THREE.Color(AMBIENT_BG);
+    const top = new THREE.Color(STUDIO_TOP).lerp(amb, k);
+    const bottom = new THREE.Color(STUDIO_BOTTOM).lerp(amb, k);
+    const g = ctx.createLinearGradient(0, 0, 0, this.bgCanvas.height);
+    g.addColorStop(0, "#" + top.getHexString());
+    g.addColorStop(1, "#" + bottom.getHexString());
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.bgCanvas.width, this.bgCanvas.height);
+    this.bgTex.needsUpdate = true;
+  }
+
+  /** Modo «Ambiente»: LED bajo muebles en blanco cálido suave (≈ 3000 K), sin bañar paredes. */
   private buildNightLights() {
     this.nightLights.clear();
     if (!this.kitchen || !this.design) return;
-    const warm = "#FFC98A";
-    const leds = pickEvenly(this.kitchen.ledSpots, 3);
-    for (const p of leds) {
-      const light = new THREE.PointLight(warm, 0, 2.2, 2);
+    const warm = "#FFD6AC";
+    for (const p of pickEvenly(this.kitchen.ledSpots, 4)) {
+      const light = new THREE.PointLight(warm, 0, 1.6, 2);
       light.position.copy(p).add(new THREE.Vector3(0, -0.08, 0));
+      light.userData.base = 1.8;
       this.nightLights.add(light);
     }
     for (const p of pickEvenly(this.kitchen.pendantSpots, 3)) {
-      const light = new THREE.PointLight(warm, 0, 3.5, 2);
+      const light = new THREE.PointLight(warm, 0, 2.4, 2);
       light.position.copy(p);
+      light.userData.base = 1.6;
       this.nightLights.add(light);
     }
-    // Focos de techo: una luz general cálida proporcional al número de focos.
+    // Focos de techo: luz general baja y neutra, proporcional al número de focos.
     const spots = this.design.lighting.spots;
     if (spots > 0) {
-      const ceiling = new THREE.PointLight("#FFE2C0", 0, 0, 2);
+      const ceiling = new THREE.PointLight("#FFF1E0", 0, 0, 2);
       ceiling.position.set(this.roomSize.x / 2, this.roomSize.y - 0.2, this.roomSize.z / 2);
-      ceiling.userData.base = Math.min(3.2, 0.8 + spots * 0.22);
+      ceiling.userData.base = Math.min(1.6, 0.5 + spots * 0.12);
       this.nightLights.add(ceiling);
     }
   }
 
+  /** Mezcla «Estudio» (k = 0) y «Ambiente» (k = 1). */
   private applyDayNight() {
     const k = this.nightK;
-    const day = new THREE.Color(DAY_BG);
-    const nightC = new THREE.Color(SHOWROOM_BG);
-    (this.scene.background as THREE.Color).copy(day.lerp(nightC, k));
-    this.scene.environmentIntensity = 0.55 - k * 0.4;
-    this.hemi.intensity = 0.3 * (1 - k) + 0.06 * k;
-    // Foco de exposición cálido en el showroom; sol neutro y más intenso de día.
-    this.sun.intensity = 2.1 * (1 - k) + 1.15 * k;
-    this.sun.color.set("#FFF3E2").lerp(new THREE.Color("#FFD59A"), k);
+    const mixK = (a: number, b: number) => a * (1 - k) + b * k;
+    this.paintBackground(k);
+    this.scene.environmentIntensity = mixK(0.45, 0.12);
+    this.hemi.intensity = mixK(0.3, 0.1);
+    this.sun.intensity = mixK(2.3, 0.45);
+    this.sun.color.set("#FFF4E8").lerp(new THREE.Color("#E8ECF4"), k);
+    this.fill.intensity = mixK(0.6, 0.08);
+    this.fill.castShadow = k < 0.5;
     this.sun.castShadow = true;
     for (const l of this.nightLights.children as THREE.PointLight[]) {
-      const base = (l.userData.base as number | undefined) ?? (l.distance > 3 ? 7 : 6);
-      l.intensity = base * k;
+      l.intensity = ((l.userData.base as number | undefined) ?? 2) * k;
     }
     this.lib.setNight(k > 0.5, k);
-    this.renderer.toneMappingExposure = 0.95 + k * 0.15;
+    this.renderer.toneMappingExposure = mixK(1, 1.1);
   }
 
   /* ---------- Interacción ---------- */
@@ -579,8 +720,17 @@ export class KitchenViewer {
     // Transición de cámara.
     if (this.camTween) {
       const tw = this.camTween;
-      tw.t = Math.min(1, tw.t + dt * 1.8);
-      const k = easeInOut(tw.t);
+      if (tw.preset) {
+        // El destino se recalcula: el contenedor puede cambiar de tamaño durante la llegada.
+        const pose = this.viewPose(tw.preset);
+        if (pose) {
+          tw.to.copy(pose.pos);
+          tw.tTo.copy(pose.target);
+          this.controls.maxDistance = pose.fit * 2.2;
+        }
+      }
+      tw.t = Math.min(1, tw.t + dt / tw.dur);
+      const k = EASE_OUT(tw.t);
       this.camera.position.lerpVectors(tw.from, tw.to, k);
       this.controls.target.lerpVectors(tw.tFrom, tw.tTo, k);
       if (tw.t >= 1) this.camTween = null;
@@ -634,6 +784,8 @@ export class KitchenViewer {
     this.renderer.domElement.style.height = "100%";
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    // Si el usuario no ha movido la cámara, la vista sigue bien encuadrada con el nuevo tamaño.
+    if (this.autoFrame && !this.camTween && this.design) this.setView(this.autoFrame, true);
     this.requestRender();
   }
 }
@@ -671,6 +823,62 @@ const MASCULINE = ["Cajón", "Horno", "Lavavajillas", "Frigorífico", "Congelado
 function stateWord(label: string, open: boolean) {
   const m = MASCULINE.some((w) => label.startsWith(w));
   return open ? (m ? "abierto" : "abierta") : m ? "cerrado" : "cerrada";
+}
+
+/** Curva cubic-bezier(x1, y1, x2, y2) como en CSS (Newton con respaldo por bisección). */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  const sx = (t: number) => ((ax * t + bx) * t + cx) * t;
+  const sy = (t: number) => ((ay * t + by) * t + cy) * t;
+  const dx = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const err = sx(t) - x;
+      if (Math.abs(err) < 1e-5) return sy(t);
+      const d = dx(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= err / d;
+    }
+    let lo = 0;
+    let hi = 1;
+    t = x;
+    while (hi - lo > 1e-5) {
+      if (sx(t) < x) lo = t;
+      else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return sy(t);
+  };
+}
+
+/** Penumbra alrededor de la estancia: rectángulo desenfocado que se funde a transparente. */
+function haloTexture(l: number, w: number, margin: number): THREE.CanvasTexture {
+  const totalL = l + margin * 2;
+  const totalW = w + margin * 2;
+  const scale = 512 / Math.max(totalL, totalW);
+  const cw = Math.ceil(totalL * scale);
+  const ch = Math.ceil(totalW * scale);
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext("2d")!;
+  const off = cw + 100;
+  ctx.shadowColor = "rgba(24,22,20,0.34)";
+  ctx.shadowBlur = margin * 0.55 * scale;
+  ctx.shadowOffsetX = off;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(margin * scale - off, margin * scale, l * scale, w * scale);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 function easeInOut(t: number) {

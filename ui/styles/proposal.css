@@ -5,7 +5,7 @@
 .proposal-dialog {
   border: 0;
   padding: 0;
-  border-radius: var(--radius-lg);
+  border-radius: 10px;
   width: min(520px, calc(100vw - 20px));
   max-height: calc(100dvh - 20px);
   background: var(--c-surface);
@@ -15,10 +15,10 @@
 }
 .proposal-dialog[open] {
   display: flex;
-  animation: dialog-in 0.35s var(--ease-out);
+  animation: dialog-in 0.18s ease-out;
 }
 .proposal-dialog::backdrop {
-  background: rgb(6 6 8 / 0.78);
+  background: rgb(20 22 25 / 0.38);
 }
 .proposal {
   display: flex;
@@ -35,13 +35,23 @@
   align-items: flex-start;
   gap: 12px;
 }
+.proposal__head .btn--icon {
+  flex: none;
+  min-width: 36px;
+}
+@media (pointer: coarse) {
+  .proposal__head .btn--icon {
+    min-width: var(--tap);
+  }
+}
 .proposal__title {
-  font-size: clamp(1.3rem, 3vw, 1.6rem);
+  font-size: var(--fs-lg);
+  font-weight: 600;
 }
 .proposal__lead {
   margin-top: 6px;
   color: var(--c-ink-muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 .proposal__group {
@@ -79,19 +89,27 @@
   text-align: right;
 }
 .proposal__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
   padding: 10px 14px;
-  border-radius: var(--radius);
+  border-radius: 6px;
   background: var(--c-danger-soft);
   color: var(--c-danger);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
+}
+.proposal__error .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 0.15em;
 }
 .proposal__progress {
   display: flex;
   align-items: center;
   gap: 12px;
   color: var(--c-ink-muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 .proposal__progress[hidden] {
   display: none;
@@ -101,7 +119,7 @@
   height: 18px;
   flex: none;
   border-radius: 50%;
-  border: 2px solid var(--c-line-strong);
+  border: 2px solid var(--c-line);
   border-top-color: var(--c-accent);
   animation: proposal-spin 0.9s linear infinite;
 }

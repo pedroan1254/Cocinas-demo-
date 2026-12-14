@@ -22,7 +22,7 @@ export interface PresentationDeps {
   /** Estado actual del visor (la presentación lo lee tras cada cambio). */
   getState: () => { view: ViewPreset; night: boolean; open: boolean };
   setView: (p: ViewPreset) => void;
-  /** `true` = iluminación de showroom («Noche»); `false` = luz de día. */
+  /** `true` = «Ambiente»; `false` = «Estudio» (por defecto). */
   setNight: (night: boolean) => void;
   toggleOpen: () => void;
   /** Mismo camino que la pestaña Acabados: diseño, deshacer, visor y guardado. */
@@ -73,11 +73,12 @@ export function createPresentation(deps: PresentationDeps) {
     camBtns.set(c.id, b);
     camGroup.append(b);
   }
-  const nightBtn = h("button", { type: "button", class: "pres-btn pres-btn--bar", "aria-label": "Iluminación de noche", title: "Noche", "aria-pressed": "false", onclick: () => setNight(true) }, svgIcon(ICONS.moon), h("span", { class: "pres-btn__label" }, "Noche"));
-  const dayBtn = h("button", { type: "button", class: "pres-btn pres-btn--bar", "aria-label": "Luz de día", title: "Día", "aria-pressed": "false", onclick: () => setNight(false) }, svgIcon(ICONS.sun), h("span", { class: "pres-btn__label" }, "Día"));
+  // «Estudio» = luz neutra de día (por defecto); «Ambiente» = luz baja con LED bajo muebles.
+  const nightBtn = h("button", { type: "button", class: "pres-btn pres-btn--bar", "aria-label": "Iluminación Ambiente", title: "Ambiente", "aria-pressed": "false", onclick: () => setNight(true) }, svgIcon(ICONS.moon), h("span", { class: "pres-btn__label" }, "Ambiente"));
+  const dayBtn = h("button", { type: "button", class: "pres-btn pres-btn--bar", "aria-label": "Iluminación Estudio", title: "Estudio", "aria-pressed": "true", onclick: () => setNight(false) }, svgIcon(ICONS.sun), h("span", { class: "pres-btn__label" }, "Estudio"));
   const openLabel = h("span", { class: "pres-btn__label" }, "Abrir todo");
   const openBtn = h("button", { type: "button", class: "pres-btn pres-btn--bar", "aria-label": "Abrir todo", "aria-pressed": "false", onclick: () => toggleOpen() }, svgIcon(ICONS.door), openLabel);
-  const lightGroup = h("div", { class: "pres-group", role: "group", "aria-label": "Iluminación" }, nightBtn, dayBtn);
+  const lightGroup = h("div", { class: "pres-group", role: "group", "aria-label": "Iluminación" }, dayBtn, nightBtn);
 
   const sectionBtns = new Map<SheetId, HTMLButtonElement>();
   const sectionBtn = (id: SheetId, label: string, icon: string) => {
@@ -87,7 +88,7 @@ export function createPresentation(deps: PresentationDeps) {
   };
   const sections = h("div", { class: "pres-group", role: "group", "aria-label": "Secciones" }, sectionBtn("finishes", "Acabados", ICONS.palette), sectionBtn("plan", "Planta", ICONS.plan));
   const bar = h("div", { class: "pres-bar", role: "toolbar", "aria-label": "Controles de la presentación" }, camGroup, h("span", { class: "pres-sep", "aria-hidden": "true" }), lightGroup, openBtn, h("span", { class: "pres-sep", "aria-hidden": "true" }), sections);
-  const notice = h("p", { class: "pres-notice" }, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice);
+  const notice = h("p", { class: "pres-notice" }, svgIcon(ICONS.info), brand.legal.aiNotice);
 
   const root = h("div", { class: "pres", role: "dialog", "aria-modal": "true", "aria-label": "Presentación de la cocina", hidden: true }, stage, top, sheet, bar, notice);
   root.addEventListener("pointermove", wake);
@@ -95,6 +96,10 @@ export function createPresentation(deps: PresentationDeps) {
   root.addEventListener("touchstart", wake, { passive: true });
   root.addEventListener("focusin", wake);
   document.body.append(root);
+  // La barra se coloca siempre por encima del aviso de IA, sea cual sea su altura (1 a 3 líneas).
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => root.style.setProperty("--pres-notice-h", `${notice.offsetHeight}px`)).observe(notice);
+  }
 
   /* ---------- Estado del visor ---------- */
   function refreshState() {

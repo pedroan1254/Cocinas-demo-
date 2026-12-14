@@ -75,10 +75,10 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const quotaEl = h("p", { class: "ws-quota" });
   const variantsNoteId = "ws-variants-note";
   const variantsNote = h("p", { id: variantsNoteId, class: "ws-quota ws-quota--warn", hidden: true }, "Variantes de hoy agotadas");
-  const actionBtn = (icon: string, label: string, onclick: () => void, cls = "btn btn--soft btn--sm") =>
+  const actionBtn = (icon: string, label: string, onclick: () => void, cls = "btn btn--quiet btn--sm") =>
     h("button", { type: "button", class: cls, onclick }, svgIcon(icon), h("span", { class: "ws-bar__label" }, label));
-  const undoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Deshacer", title: "Deshacer (Ctrl+Z)", disabled: true, onclick: () => undo() }, svgIcon(ICONS.undo), h("span", { class: "ws-bar__label" }, "Deshacer"));
-  const redoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Rehacer", title: "Rehacer (Ctrl+Mayús+Z)", disabled: true, onclick: () => redo() }, svgIcon(ICONS.redo), h("span", { class: "ws-bar__label" }, "Rehacer"));
+  const undoBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm ws-bar__hist", "aria-label": "Deshacer", title: "Deshacer (Ctrl+Z)", disabled: true, onclick: () => undo() }, svgIcon(ICONS.undo), h("span", { class: "ws-bar__label" }, "Deshacer"));
+  const redoBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm ws-bar__hist", "aria-label": "Rehacer", title: "Rehacer (Ctrl+Mayús+Z)", disabled: true, onclick: () => redo() }, svgIcon(ICONS.redo), h("span", { class: "ws-bar__label" }, "Rehacer"));
   const presentBtn = h(
     "button",
     { type: "button", class: "btn btn--primary btn--sm ws-bar__present", title: "Presentar la cocina al cliente a pantalla completa", disabled: true, onclick: () => openPresentation() },
@@ -87,10 +87,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   );
   const variantsBtn = h(
     "button",
-    { type: "button", class: "btn btn--soft btn--sm", "aria-label": "Ver 3 variantes", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
+    { type: "button", class: "btn btn--quiet btn--sm", "aria-label": "Ver 3 variantes", title: "Ver 3 variantes de este diseño", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
     svgIcon(ICONS.layers),
-    h("span", { class: "ws-bar__label ws-bar__long" }, "Ver 3 variantes"),
-    h("span", { class: "ws-bar__label ws-bar__short" }, "Variantes"),
+    h("span", { class: "ws-bar__label" }, "Variantes"),
   );
   const regenBtn = actionBtn(ICONS.refresh, "Otra propuesta", () => opts.onRegenerate());
   // Salidas del diseño en un único menú. La imagen sale del visor 3D; el plano y la impresión, de la planta.
@@ -104,17 +103,17 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const bar = h(
     "div",
     { class: "ws-bar" },
-    h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__back", onclick: () => opts.onEdit() }, svgIcon(ICONS.edit), h("span", {}, "Editar datos")),
+    h("button", { type: "button", class: "btn btn--quiet btn--sm ws-bar__back", onclick: () => opts.onEdit() }, svgIcon(ICONS.edit), h("span", {}, "Editar datos")),
     h("div", { class: "ws-bar__heading" }, title, meta),
     h(
       "div",
       { class: "ws-bar__actions" },
       h("div", { class: "ws-bar__notes" }, quotaEl, variantsNote),
       h("div", { class: "ws-bar__group", role: "group", "aria-label": "Deshacer y rehacer" }, undoBtn, redoBtn),
-      presentBtn,
       variantsBtn,
       regenBtn,
       exportMenu.el,
+      presentBtn,
     ),
   );
 
@@ -127,6 +126,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     },
     onActiveChange: (on) => {
       stage.classList.toggle("is-editing", on);
+      // Mientras se editan muebles, «Listo» es el primario y Presentar pasa a secundario.
+      presentBtn.classList.toggle("btn--primary", !on);
+      presentBtn.classList.toggle("btn--ghost", on);
       if (on) requestAnimationFrame(() => ensureTouchTargets());
       if (on && measureOn) toggleMeasure(false);
       viewer?.setSelectMode(on);
@@ -167,21 +169,35 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   };
   const viewBtn = (preset: ViewPreset) => {
     const { label, icon } = CAMERAS[preset];
-    const b = h("button", { type: "button", class: "tool", "aria-pressed": preset === "perspective" ? "true" : "false", onclick: () => setView(preset) }, svgIcon(icon), h("span", { class: "tool__label" }, label));
+    const b = h("button", { type: "button", class: "tool", title: label, "aria-pressed": preset === "perspective" ? "true" : "false", onclick: () => setView(preset) }, svgIcon(icon), h("span", { class: "tool__label" }, label));
     viewButtons.set(preset, b);
     return b;
   };
-  const nightBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleNight() }, svgIcon(ICONS.sun), h("span", { class: "tool__label" }, "Luz de día"));
+  // Luz del visor: «Estudio» (luz neutra de día, por defecto) y «Ambiente» (luz baja con LED bajo muebles).
+  const studioBtn = h("button", { type: "button", class: "tool", "aria-pressed": "true", onclick: () => setAmbientLight(false) }, svgIcon(ICONS.sun), h("span", { class: "tool__label" }, "Estudio"));
+  studioBtn.title = "Luz Estudio";
+  const ambientBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => setAmbientLight(true) }, svgIcon(ICONS.moon), h("span", { class: "tool__label" }, "Ambiente"));
+  ambientBtn.title = "Luz Ambiente";
   const measureBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleMeasure() }, svgIcon(ICONS.ruler), h("span", { class: "tool__label" }, "Medir"));
+  measureBtn.title = "Medir distancias";
   const openBtn = h("button", { type: "button", class: "tool", "aria-pressed": "false", onclick: () => toggleOpen() }, svgIcon(ICONS.door), h("span", { class: "tool__label" }, "Abrir todo"));
+  openBtn.title = "Abrir o cerrar puertas y cajones";
   const toolbar = h(
     "div",
     { class: "ws-toolbar", role: "toolbar", "aria-label": "Herramientas del visor" },
     h("div", { class: "ws-toolbar__group", role: "group", "aria-label": "Cámara" }, viewBtn("perspective"), viewBtn("front"), viewBtn("top")),
-    h("div", { class: "ws-toolbar__group" }, nightBtn, measureBtn, openBtn),
+    h("div", { class: "ws-toolbar__group", role: "group", "aria-label": "Iluminación" }, studioBtn, ambientBtn),
+    h("div", { class: "ws-toolbar__group", role: "group", "aria-label": "Herramientas" }, measureBtn, openBtn),
   );
-  const defaultHint = "Arrastra para girar · Toca puertas y cajones para abrirlos";
+  const narrowMQ = window.matchMedia("(max-width: 560px)");
+  const hintText = () => (narrowMQ.matches ? "Arrastra para girar" : "Arrastra para girar · Toca puertas y cajones para abrirlos");
+  let defaultHint = hintText();
   const hint = h("p", { class: "ws-hint" }, defaultHint);
+  narrowMQ.addEventListener("change", () => {
+    const wasDefault = hint.textContent === defaultHint;
+    defaultHint = hintText();
+    if (wasDefault) hint.textContent = defaultHint;
+  });
   const view3d = h("div", { class: "ws-view ws-view--3d" }, canvasHost, skeleton, fallback, measureStatus, hint, toolbar);
 
   // Planta acotada: el contenido se regenera con cada cambio de diseño.
@@ -190,7 +206,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const planLegend = h("details", { class: "ws-plan__legend" }, h("summary", {}, "Leyenda de la planta"), floorPlanLegend());
   const planZoomBtn = h(
     "button",
-    { type: "button", class: "btn btn--soft btn--sm", "aria-pressed": "false", onclick: () => setPlanZoom(!planZoom, true) },
+    { type: "button", class: "btn btn--quiet btn--sm", "aria-pressed": "false", onclick: () => setPlanZoom(!planZoom, true) },
     svgIcon(ICONS.zoomIn),
     h("span", {}, "Ampliar"),
   );
@@ -315,7 +331,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   const panel = h("aside", { class: "ws-panel", "aria-label": "Detalles del diseño" }, h("div", { class: "ws-tabs-wrap" }, tablist), ...tabs.map((t) => t.panel));
 
   root.replaceChildren(
-    h("div", { class: "ws-inner" }, bar, h("div", { class: "ws-main" }, stage, panel), h("p", { class: "ai-notice ai-notice--ws" }, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice)),
+    h("div", { class: "ws-inner" }, bar, h("div", { class: "ws-main" }, stage, panel), h("p", { class: "ai-notice ai-notice--ws" }, svgIcon(ICONS.info), brand.legal.aiNotice)),
   );
 
   const variantsDialog = createVariantsDialog({
@@ -351,7 +367,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   function fixButton(warning: string) {
     const b = h(
       "button",
-      { type: "button", class: "btn btn--ghost btn--xs notice-box__fix", "aria-label": `Pedir a ${brand.assistant.name} que lo arregle: ${warning}`, onclick: () => askNovaToFix(warning) },
+      { type: "button", class: "btn btn--quiet btn--xs notice-box__fix", "aria-label": `Pedir a ${brand.assistant.name} que lo arregle: ${warning}`, onclick: () => askNovaToFix(warning) },
       svgIcon(ICONS.chat),
       h("span", {}, `Pedir a ${brand.assistant.name} que lo arregle`),
     );
@@ -412,6 +428,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
             ...d.island.modules.map((m) => {
               const li = h("li", { class: `mod mod--${m.type}` }, h("span", { class: "mod__name" }, MODULE_NAMES[m.type]), h("span", { class: "mod__w" }, `${m.width}`));
               li.style.flexGrow = String(m.width);
+              li.title = `${MODULE_NAMES[m.type]}, ${m.width} cm`;
               return li;
             }),
           ),
@@ -421,17 +438,17 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
 
     tabs[0]!.panel.replaceChildren(
       h(
-        "div",
-        { class: "nova-card" },
-        h("div", { class: "nova-card__head" }, h("span", { class: "nova-avatar", "aria-hidden": "true" }, brand.assistant.name.charAt(0)), h("p", { class: "nova-card__name" }, brand.assistant.name, h("small", {}, "Diseñadora con IA"))),
-        h("p", { class: "nova-card__text" }, d.notes.summary || "Aquí tienes una propuesta para tu cocina."),
+        "section",
+        { class: "nova-note", "aria-label": `Resumen de ${brand.assistant.name}` },
+        h("p", { class: "nova-note__who" }, h("span", { class: "nova-mono", "aria-hidden": "true" }, brand.assistant.name.charAt(0)), `${brand.assistant.name} · Diseñadora con IA`),
+        h("p", { class: "nova-note__text" }, d.notes.summary || "Aquí tienes una propuesta para tu cocina."),
       ),
       warnings.length
         ? h(
             "div",
             { class: `notice-box${errorsCount ? " notice-box--error" : ""}` },
             h("p", { class: "notice-box__title" }, svgIcon(ICONS.alert), errorsCount ? "Revisa estos puntos con un profesional" : "A tener en cuenta"),
-            h("ul", {}, ...warnings.map((w) => h("li", {}, h("span", {}, w), fixButton(w)))),
+            h("ul", {}, ...warnings.map((w) => h("li", {}, svgIcon(ICONS.alert, "icon notice-box__mark"), h("div", { class: "notice-box__body" }, h("span", {}, w), fixButton(w))))),
           )
         : h("p", { class: "ok-box" }, svgIcon(ICONS.check), "Cumple todas las reglas de medidas y ergonomía que comprobamos."),
       h("h2", { class: "panel-title" }, "Resumen"),
@@ -512,16 +529,19 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     opts.announce(CAMERAS[p].announce);
   }
 
-  /** Por defecto la escena está en modo «Showroom» (noche); el botón de la barra activa la luz de día. */
-  function setShowroomLight(showroom: boolean) {
-    if (!viewer) return;
-    viewer.setNight(showroom);
-    nightBtn.setAttribute("aria-pressed", String(!showroom));
-    opts.announce(showroom ? "Iluminación de showroom" : "Iluminación de luz de día");
+  /** Refleja en los botones la luz real del visor (arranca en «Estudio»). */
+  function refreshLightButtons() {
+    const ambient = viewer?.isNight ?? false;
+    studioBtn.setAttribute("aria-pressed", String(!ambient));
+    ambientBtn.setAttribute("aria-pressed", String(ambient));
   }
 
-  function toggleNight() {
-    if (viewer) setShowroomLight(!viewer.isNight);
+  /** «Estudio» (luz neutra de día) o «Ambiente» (luz baja y LED bajo muebles). */
+  function setAmbientLight(ambient: boolean) {
+    if (!viewer) return;
+    if (viewer.isNight !== ambient) viewer.setNight(ambient);
+    refreshLightButtons();
+    opts.announce(ambient ? "Iluminación Ambiente" : "Iluminación Estudio");
   }
 
   function toggleMeasure(force?: boolean) {
@@ -582,9 +602,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     getDesign: () => design,
     getProjectInfo: () => opts.getProjectInfo?.() ?? null,
     cameras: (Object.keys(CAMERAS) as ViewPreset[]).map((id) => ({ id, label: CAMERAS[id].label, icon: CAMERAS[id].icon })),
-    getState: () => ({ view: currentView, night: viewer?.isNight ?? true, open: openBtn.getAttribute("aria-pressed") === "true" }),
+    getState: () => ({ view: currentView, night: viewer?.isNight ?? false, open: openBtn.getAttribute("aria-pressed") === "true" }),
     setView,
-    setNight: (night) => setShowroomLight(night),
+    setNight: (ambient) => setAmbientLight(ambient),
     toggleOpen,
     changeMaterials: (patch) => changeMaterials(patch, true),
     mountViewer: (host) => {
@@ -761,6 +781,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
         viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === "perspective")));
       }
       lastRoomKey = roomKey;
+      refreshLightButtons();
       openBtn.setAttribute("aria-pressed", "false");
       openBtn.querySelector(".tool__label")!.textContent = "Abrir todo";
       if (measureOn) toggleMeasure(false);

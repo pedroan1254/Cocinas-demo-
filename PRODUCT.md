@@ -39,4 +39,5 @@ La propuesta parte de las medidas reales y se valida con reglas de fabricación 
 ## Brand Commitments
 
 - Nombre provisional «[MARCA] Cocinas» (placeholder hasta tener la marca real); la asistente se llama Nova.
-- Dirección pedida por el propietario: debe sentirse como un **showroom de cocinas de lujo**, **con energía** (no apagada), **premium** y **tecnológica**. El aspecto anterior (crema, verde apagado, terracota, serif display) se considera apagado, poco premium y poco tecnológico: no repetirlo.
+- Dirección pedida por el propietario (2026-12-14): debe parecer **lo más profesional posible**, una herramienta seria de estudio de interiorismo. Eligió el estilo **«Estudio» claro** (papel blanco roto, grafito y azul tinta). Le gustan la elegancia, los colores suaves y las animaciones discretas.
+- Rechazados: el tema oscuro «Piedra y luz» con acento ámbar (parecía **un juego infantil**: botones en cajas de color, cápsulas, visor tipo maqueta con luz naranja) y, antes, el crema con verde apagado, terracota y serif. Tampoco quiere bloques de color ni «cuadraditos».

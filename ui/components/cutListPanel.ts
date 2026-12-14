@@ -1,7 +1,8 @@
 import { brand } from "../../config/brand";
 import type { KitchenDesign } from "../../schema/design";
 import { buildCutList, formatCm, formatDecimal, type CutList } from "../../quote";
-import { h } from "../dom";
+import { h, svgIcon } from "../dom";
+import { ICONS } from "../icons";
 
 /**
  * Pestaña «Despiece»: lista de módulos con sus medidas en cm y los datos de encimera, zócalo y frentes.
@@ -12,7 +13,7 @@ export function createCutListPanel() {
   const el = h("div", { class: "cutlist" });
 
   function render(c: CutList) {
-    const foot = h("footer", { class: "cutlist-foot" }, h("p", {}, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice));
+    const foot = h("footer", { class: "cutlist-foot" }, h("p", {}, svgIcon(ICONS.info), brand.legal.aiNotice));
     el.replaceChildren(cutListSection(c), foot);
   }
 

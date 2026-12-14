@@ -7,8 +7,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").repl
 /** Inyecta en index.html y admin.html lo que depende de /config/brand.ts (título, color del tema, aviso de IA y colores). */
 function brandHtml(): Plugin {
   const c = brand.colors;
-  const cssVars = `:root{--c-bg:${c.background};--c-surface:${c.surface};--c-surface-alt:${c.surfaceAlt};--c-ink:${c.ink};--c-ink-muted:${c.inkMuted};--c-line:${c.line};--c-accent:${c.accent};--c-accent-ink:${c.accentInk};--c-accent-soft:${c.accentSoft};--c-highlight:${c.highlight};--c-danger:${c.danger};--c-warning:${c.warning};--c-success:${c.success}}`;
-  const favicon = brand.logoSvg.replace('fill="currentColor"', `fill="${c.accent}"`).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+  const cssVars = `:root{--c-bg:${c.background};--c-surface:${c.surface};--c-surface-alt:${c.surfaceAlt};--c-ink:${c.ink};--c-ink-muted:${c.inkMuted};--c-line:${c.line};--c-primary:${c.primary};--c-primary-ink:${c.primaryInk};--c-accent:${c.accent};--c-accent-ink:${c.accentInk};--c-accent-soft:${c.accentSoft};--c-highlight:${c.highlight};--c-danger:${c.danger};--c-warning:${c.warning};--c-success:${c.success}}`;
+  const favicon = brand.logoSvg.replace('fill="currentColor"', `fill="${c.primary}"`).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
   const vars: Record<string, string> = {
     "%BRAND_THEME%": esc(brand.seo.themeColor),
     "%BRAND_PRODUCT%": esc(brand.productName),

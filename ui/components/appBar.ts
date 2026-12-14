@@ -1,6 +1,5 @@
 import { brand } from "../../config/brand";
 import { h, svgIcon } from "../dom";
-import { ICONS } from "../icons";
 import { PROJECT_STATUS_IDS, STATUS_LABELS, type ProjectStatusId } from "../projectStatus";
 import { SYNC_TEXT, type SyncState } from "../projectSync";
 
@@ -17,13 +16,11 @@ export interface AppBarProject {
 
 /**
  * Barra superior de la aplicación (con sesión): marca, «Proyectos», datos del proyecto abierto
- * (título, cliente, estado, indicador de guardado) y la zona de cuenta.
+ * (estado e indicador de guardado; el título y el cliente van en la cabecera del espacio de trabajo) y la zona de cuenta.
  * El alto real se publica en `--header-h` para que el resto de la interfaz se coloque bien.
  */
 export function createAppBar(header: HTMLElement, opts: AppBarOptions) {
   const accountHost = h("div", { class: "app-bar__account" });
-  const title = h("p", { class: "app-bar__title" });
-  const clientBtn = h("button", { type: "button", class: "app-bar__client", title: "Editar datos del cliente", onclick: () => opts.onEditClient() });
   const dot = h("span", { class: "status-dot", "aria-hidden": "true" });
   const select = h(
     "select",
@@ -34,10 +31,11 @@ export function createAppBar(header: HTMLElement, opts: AppBarOptions) {
   const projectBox = h(
     "div",
     { class: "app-bar__project", hidden: true },
-    h("div", { class: "app-bar__who" }, title, clientBtn),
     h("div", { class: "app-bar__status" }, dot, h("label", { class: "sr-only", for: "app-status" }, "Estado del proyecto"), select),
     save,
   );
+
+  const navLink = h("a", { class: "app-bar__link", href: "#proyectos", "aria-current": "page" }, "Proyectos");
 
   header.replaceChildren(
     h(
@@ -49,7 +47,7 @@ export function createAppBar(header: HTMLElement, opts: AppBarOptions) {
         h("span", { class: "brand__logo" }, svgIcon(brand.logoSvg, "brand__logo-svg")),
         h("span", { class: "brand__name" }, brand.productName),
       ),
-      h("a", { class: "btn btn--ghost btn--sm app-bar__projects", href: "#proyectos" }, svgIcon(ICONS.layers), h("span", {}, "Proyectos")),
+      navLink,
       projectBox,
       accountHost,
     ),
@@ -73,14 +71,12 @@ export function createAppBar(header: HTMLElement, opts: AppBarOptions) {
     setProject(p: AppBarProject | null) {
       projectBox.hidden = !p;
       header.classList.toggle("has-project", Boolean(p));
+      if (p) navLink.removeAttribute("aria-current");
+      else navLink.setAttribute("aria-current", "page");
       if (!p) {
         save.textContent = "";
         return;
       }
-      title.textContent = p.title;
-      title.title = p.title;
-      clientBtn.replaceChildren(svgIcon(ICONS.user), h("span", {}, p.clientName));
-      clientBtn.setAttribute("aria-label", `Cliente: ${p.clientName}. Editar datos del cliente`);
       paintStatus(p.status);
     },
     setStatus: paintStatus,

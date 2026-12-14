@@ -69,7 +69,7 @@ export function createInspector(actions: InspectorActions) {
     return h(
       "div",
       { class: "ed-insp__head" },
-      h("div", {}, h("p", { class: "ed-insp__kicker" }, kicker), h("h3", { class: "ed-insp__title" }, title)),
+      h("div", {}, h("h3", { class: "ed-insp__title" }, title), h("p", { class: "ed-insp__kicker" }, kicker)),
       h(
         "div",
         { class: "ed-insp__tools" },

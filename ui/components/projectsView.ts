@@ -27,7 +27,7 @@ export function limitMessage(total: number, max: number): string | null {
 /** Pantalla «Proyectos»: buscador, botón de nuevo proyecto y lista de proyectos en filas. */
 export function createProjectsView(root: HTMLElement, opts: ProjectsViewOptions) {
   const heading = h("h1", { id: "projects-title", class: "projects__title", tabindex: -1 }, "Proyectos");
-  const newBtn = h("button", { type: "button", class: "btn btn--primary btn--lg", onclick: () => opts.onNew() }, svgIcon(ICONS.plus), "Nuevo proyecto");
+  const newBtn = h("button", { type: "button", class: "btn btn--primary", onclick: () => opts.onNew() }, svgIcon(ICONS.plus), "Nuevo proyecto");
   const search = h("input", {
     type: "search",
     id: "projects-search",
@@ -79,7 +79,7 @@ export function createProjectsView(root: HTMLElement, opts: ProjectsViewOptions)
   });
 
   const iconBtn = (label: string, icon: string, cls: string, onclick: () => void) =>
-    h("button", { type: "button", class: `prow__btn ${cls}`, "aria-label": label, title: label, onclick }, svgIcon(icon));
+    h("button", { type: "button", class: `btn btn--quiet btn--icon prow__btn ${cls}`, "aria-label": label, title: label, onclick }, svgIcon(icon));
 
   function row(p: ProjectSummary, i: number) {
     const name = p.client.name || "Cliente sin nombre";
@@ -139,7 +139,7 @@ export function createProjectsView(root: HTMLElement, opts: ProjectsViewOptions)
                 "div",
                 {},
                 h("p", { class: "projects__empty-text" }, "Aún no tienes proyectos. Crea el primero para empezar a diseñar."),
-                h("button", { type: "button", class: "btn btn--soft", onclick: () => opts.onNew() }, svgIcon(ICONS.plus), "Nuevo proyecto"),
+                h("button", { type: "button", class: "btn btn--ghost", onclick: () => opts.onNew() }, svgIcon(ICONS.plus), "Nuevo proyecto"),
               ),
         );
       }

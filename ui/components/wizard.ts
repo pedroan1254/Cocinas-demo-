@@ -250,8 +250,8 @@ export function createWizard(root: HTMLElement, opts: WizardOptions) {
         numberField({ label: "Alto del techo", path: "room.height", value: req.room.height, min: 220, max: 400, hint: "Suelo a techo", onInput: (v) => set((r) => (r.room.height = v), "room.height") }),
       ),
     );
-    addWindowBtn = h("button", { type: "button", class: "btn btn--soft btn--sm", onclick: () => addOpening("window") }, svgIcon(ICONS.plus), "Añadir ventana");
-    const addDoorBtn = h("button", { type: "button", class: "btn btn--soft btn--sm", onclick: () => addOpening("door") }, svgIcon(ICONS.plus), "Añadir puerta");
+    addWindowBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => addOpening("window") }, svgIcon(ICONS.plus), "Añadir ventana");
+    const addDoorBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: () => addOpening("door") }, svgIcon(ICONS.plus), "Añadir puerta");
     const openingsGroup = h(
       "fieldset",
       { class: "group" },

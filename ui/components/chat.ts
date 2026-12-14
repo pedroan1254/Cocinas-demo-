@@ -65,12 +65,11 @@ export function createChat(opts: ChatOptions) {
   const typing = h(
     "div",
     { class: "chat-row chat-row--nova chat-typing", hidden: true },
-    h("span", { class: "nova-avatar chat-avatar", "aria-hidden": "true" }, brand.assistant.name.charAt(0)),
     h("div", { class: "chat-bubble chat-bubble--nova" }, h("span", { class: "chat-dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), typingText),
   );
   const chips = h("div", { class: "chat__chips", role: "group", "aria-label": "Sugerencias" });
   for (const text of CHAT_SUGGESTIONS) {
-    chips.append(h("button", { type: "button", class: "chip", onclick: () => void submit(text) }, text));
+    chips.append(h("button", { type: "button", class: "suggest", onclick: () => void submit(text) }, text));
   }
   // Degradado en el borde con más contenido; con el teclado, las flechas pasan de una sugerencia a otra.
   const updateChipsFade = () => {
@@ -100,7 +99,7 @@ export function createChat(opts: ChatOptions) {
     enterkeyhint: "send",
   });
   const counter = h("span", { id: countId, class: "chat__count" }, `0/${CHAT_MAX_CHARS}`);
-  const sendBtn = h("button", { type: "submit", class: "btn btn--primary chat__send", "aria-label": "Enviar", title: "Enviar (Intro)" }, svgIcon(ICONS.send));
+  const sendBtn = h("button", { type: "submit", class: "btn btn--ghost chat__send", "aria-label": "Enviar", title: "Enviar (Intro)" }, svgIcon(ICONS.send));
   const stopBtn = h("button", { type: "button", class: "btn btn--ghost chat__send chat__stop", hidden: true, "aria-label": "Detener", title: "Detener", onclick: () => controller?.abort() }, svgIcon(ICONS.stop));
   const quotaEl = h("p", { class: "chat__quota" });
   const form = h(
@@ -118,13 +117,13 @@ export function createChat(opts: ChatOptions) {
     h(
       "div",
       { class: "chat__head" },
-      h("span", { class: "nova-avatar", "aria-hidden": "true" }, brand.assistant.name.charAt(0)),
-      h("div", {}, h("p", { class: "chat__title" }, brand.assistant.title), h("p", { class: "chat__subtitle" }, "Cuéntame qué quieres cambiar")),
+      h("span", { class: "nova-mono", "aria-hidden": "true" }, brand.assistant.name.charAt(0)),
+      h("div", {}, h("p", { class: "chat__title" }, `${brand.assistant.name} · Diseñadora con IA`), h("p", { class: "chat__subtitle" }, "Cuéntame qué quieres cambiar")),
     ),
     log,
     chips,
     form,
-    h("p", { class: "chat__ai" }, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice, h("br"), `${brand.assistant.name} solo responde sobre el diseño de tu cocina.`),
+    h("p", { class: "chat__ai" }, svgIcon(ICONS.info), h("span", {}, brand.legal.aiNotice, h("br"), `${brand.assistant.name} solo responde sobre el diseño de tu cocina.`)),
   );
 
   /* ---------- Mensajes ---------- */
@@ -132,7 +131,6 @@ export function createChat(opts: ChatOptions) {
     return h(
       "div",
       { class: "chat-row chat-row--nova" },
-      h("span", { class: "nova-avatar chat-avatar", "aria-hidden": "true" }, brand.assistant.name.charAt(0)),
       h(
         "div",
         { class: "chat-bubble chat-bubble--nova chat-bubble--greeting" },
@@ -150,7 +148,7 @@ export function createChat(opts: ChatOptions) {
   }
 
   function undoBtn(m: ChatMessage) {
-    const b = h("button", { type: "button", class: "btn btn--ghost btn--xs", onclick: () => opts.onUndo() }, svgIcon(ICONS.undo), h("span", {}, "Deshacer"));
+    const b = h("button", { type: "button", class: "btn btn--quiet btn--xs", onclick: () => opts.onUndo() }, svgIcon(ICONS.undo), h("span", {}, "Deshacer"));
     undoButtons.set(m.id, b);
     refreshUndo();
     return b;
@@ -176,7 +174,7 @@ export function createChat(opts: ChatOptions) {
                 "button",
                 {
                   type: "button",
-                  class: "btn btn--ghost btn--xs",
+                  class: "btn btn--quiet btn--xs",
                   onclick: () => {
                     removeMessage(m.id);
                     retry();
@@ -192,7 +190,6 @@ export function createChat(opts: ChatOptions) {
     return h(
       "div",
       { class: `chat-row chat-row--nova${cls}`, "data-id": m.id },
-      h("span", { class: "nova-avatar chat-avatar", "aria-hidden": "true" }, brand.assistant.name.charAt(0)),
       h(
         "div",
         { class: "chat-bubble chat-bubble--nova" },

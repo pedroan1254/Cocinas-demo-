@@ -45,7 +45,8 @@ export function createVariantsDialog(opts: VariantsDialogOptions) {
   const descId = nextId("variants-desc");
 
   const quotaEl = h("p", { class: "variants__quota" });
-  const errorEl = h("p", { class: "variants__error", role: "alert", hidden: true });
+  const errorText = h("span", {});
+  const errorEl = h("p", { class: "variants__error", role: "alert", hidden: true }, svgIcon(ICONS.alert), errorText);
   const cards: Card[] = SLOTS.map((name, i) => buildCard(name, i));
   const grid = h("div", { class: "variants__grid" }, ...cards.map((c) => c.root));
 
@@ -122,7 +123,7 @@ export function createVariantsDialog(opts: VariantsDialogOptions) {
     c.facts.hidden = false;
     const apply = h(
       "button",
-      { type: "button", class: "btn btn--primary btn--sm", "data-variant": index, onclick: () => opts.onApply(design) },
+      { type: "button", class: "btn btn--ghost btn--sm", "data-variant": index, onclick: () => opts.onApply(design) },
       svgIcon(ICONS.check),
       h("span", {}, "Usar esta variante"),
     );
@@ -177,7 +178,7 @@ export function createVariantsDialog(opts: VariantsDialogOptions) {
     base = design;
     cards.forEach(resetCard);
     errorEl.hidden = true;
-    errorEl.textContent = "";
+    errorText.textContent = "";
     setQuotaText(quota, true);
     dialog.showModal();
     closeBtn.focus({ preventScroll: true });
@@ -225,7 +226,7 @@ export function createVariantsDialog(opts: VariantsDialogOptions) {
   }
 
   function showError(message: string) {
-    errorEl.textContent = message;
+    errorText.textContent = message;
     errorEl.hidden = false;
   }
 

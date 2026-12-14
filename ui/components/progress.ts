@@ -42,7 +42,7 @@ export function createProgressDialog(onCancel: () => void) {
     h(
       "div",
       { class: "progress-dialog__body" },
-      h("div", { class: "progress-orb", "aria-hidden": "true" }, svgIcon(ICONS.sparkle, "progress-orb__icon")),
+      h("div", { class: "progress-mark", "aria-hidden": "true" }, svgIcon(ICONS.sparkle, "progress-mark__icon")),
       h("h2", { id: "progress-title", class: "progress-dialog__title" }, `${brand.assistant.name} está trabajando`),
       h("p", { id: "progress-desc", class: "progress-dialog__lead" }, "Suele tardar menos de un minuto. Puedes cancelar cuando quieras."),
       list,

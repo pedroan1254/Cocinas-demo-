@@ -112,7 +112,7 @@ El repositorio ya trae la configuración:
 
 **Fase 4 (en curso, rama `fase-4`):** la app **no calcula precios** (decisión del cliente: el precio lo pone la empresa por su cuenta). Se ha eliminado el presupuesto con importes de la pestaña (ahora «Despiece»), la presentación, el PDF y la lista de proyectos, y también los precios por empresa del admin; la migración 4 borra `projects.quote_total` y `tenants.pricing_json`. El planificador de demostración hace una búsqueda ampliada para cumplir el triángulo de trabajo. No vuelvas a añadir funciones de precios.
 
-**Tema «Piedra y luz»:** showroom oscuro con piedra veteada y acento ámbar LED en la app y el panel. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
+**Tema «Estudio» (fase 4):** estilo claro de estudio de interiorismo (papel blanco roto, grafito, azul tinta para selección y cotas, una sola familia tipográfica, un botón primario por vista) y visor 3D con luz de estudio neutra y modo «Ambiente». Sustituye al tema oscuro «Piedra y luz», que el propietario rechazó porque parecía un juego. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
 
 **Multi-tienda terminado:** acceso por tienda (cabecera «Acceder», cambio obligatorio de contraseña, menú de cuenta), clave de IA por tienda cifrada, cuotas y presupuesto por tienda, panel `/admin` con tiendas, consumo y actividad.
 

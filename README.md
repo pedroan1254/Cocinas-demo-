@@ -2,7 +2,7 @@
 
 Aplicación **interna** de marca blanca para el **diseñador de una empresa de cocinas**. No es una web pública ni un escaparate: el diseñador entra con el usuario de su empresa, crea el proyecto de un cliente, introduce las medidas reales de la cocina y **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación. El resultado se ve en un visor 3D interactivo (girar, abrir puertas y cajones, medir, luz de día, acabados al instante) y se ajusta hablando con Nova o moviendo los muebles a mano. Después, en la **reunión con el cliente**, el diseñador lo enseña en **modo presentación**, cambia acabados delante de él y le entrega una **propuesta en PDF**. La app no calcula precios: el precio lo pone la empresa por su cuenta.
 
-> Estado: **fases 1, 2 y 3 completas**: editor manual de muebles, varias empresas con panel de administración, proyectos de clientes guardados en el servidor, despiece, modo presentación y PDF para el cliente. Tema visual «Piedra y luz» (ver `DESIGN.md`).
+> Estado: **fases 1, 2 y 3 completas**: editor manual de muebles, varias empresas con panel de administración, proyectos de clientes guardados en el servidor, despiece, modo presentación y PDF para el cliente. Tema visual «Estudio», claro y sobrio (ver `DESIGN.md`).
 
 ---
 
@@ -249,7 +249,7 @@ scripts/     Control de marca del build y utilidades de administración
 5. Si hay errores concretos, se devuelven a la IA para que corrija (máximo 2 reintentos). Si persisten, se entrega el mejor intento con sus avisos.
 6. El navegador construye la escena con el renderizador propio, de forma determinista a partir del JSON.
 
-**Visor 3D.** Geometría redondeada, materiales PBR, mapa de entorno, sombras suaves y sombra de contacto, texturas procedurales (madera, mármol, piedra, terrazo, azulejo), modo «Showroom» (fondo grafito con LED bajo muebles) y «Luz de día», puertas, cajones, horno y nevera que se abren al tocarlos, modo medir, cámaras en perspectiva, frontal y cenital, y paredes que se ocultan cuando la cámara queda por fuera (vista de maqueta). Para el rendimiento en móvil: render bajo demanda, densidad de píxeles limitada a 2, mallas instanciadas, geometría en caché y carga diferida del visor (Three.js no se descarga hasta que hay un diseño).
+**Visor 3D.** Geometría redondeada, materiales PBR, mapa de entorno, sombras suaves y sombra de contacto, texturas procedurales (madera, mármol, piedra, terrazo, azulejo), modo «Estudio» por defecto (fondo claro y luz de estudio neutra) y «Ambiente» (fondo oscuro con LED cálido bajo muebles), puertas, cajones, horno y nevera que se abren al tocarlos, modo medir, cámaras en perspectiva, frontal y cenital, y paredes que se ocultan cuando la cámara queda por fuera (vista de maqueta). Para el rendimiento en móvil: render bajo demanda, densidad de píxeles limitada a 2, mallas instanciadas, geometría en caché y carga diferida del visor (Three.js no se descarga hasta que hay un diseño).
 
 **Costes y abuso.** Límites diarios y presupuesto mensual por tienda (editables en el panel), límite de ráfaga por minuto e IP, validación estricta en el servidor, cuerpo máximo de 64 KB, tiempos máximos y reintentos con espera exponencial. Los diseños fallidos o cancelados no consumen cuota. Cada diseño queda registrado en `logs/usage.jsonl` con tokens, intentos, duración y coste estimado.
 

@@ -32,7 +32,8 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
   const status = h("p", { class: "proposal__status", role: "status", hidden: true });
   const spinner = h("span", { class: "proposal__spinner", "aria-hidden": "true" });
   const statusRow = h("div", { class: "proposal__progress", hidden: true }, spinner, status);
-  const errorEl = h("p", { class: "proposal__error", role: "alert", hidden: true });
+  const errorText = h("span", {});
+  const errorEl = h("p", { class: "proposal__error", role: "alert", hidden: true }, svgIcon(ICONS.alert), errorText);
 
   const cancelBtn = h("button", { type: "button", class: "btn btn--ghost", onclick: () => dialog.close() }, "Cancelar");
   const goBtn = h("button", { type: "submit", class: "btn btn--primary" }, svgIcon(ICONS.download), h("span", {}, "Generar PDF"));
@@ -43,7 +44,7 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
       "div",
       { class: "proposal__head" },
       h("div", {}, h("h2", { id: titleId, class: "proposal__title" }, "Propuesta para el cliente"), h("p", { id: descId, class: "proposal__lead" }, "Documento en PDF listo para imprimir o enviar. Incluye portada, vistas 3D, planta y acabados.")),
-      h("button", { type: "button", class: "btn btn--ghost btn--icon", "aria-label": "Cerrar", onclick: () => dialog.close() }, svgIcon(ICONS.close)),
+      h("button", { type: "button", class: "btn btn--quiet btn--icon", "aria-label": "Cerrar", onclick: () => dialog.close() }, svgIcon(ICONS.close)),
     ),
     h(
       "fieldset",
@@ -84,7 +85,7 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
       dialog.close();
     } catch (err) {
       setBusy(false);
-      errorEl.textContent = err instanceof Error && err.message ? err.message : "No se ha podido generar el PDF. Inténtalo de nuevo.";
+      errorText.textContent = err instanceof Error && err.message ? err.message : "No se ha podido generar el PDF. Inténtalo de nuevo.";
       errorEl.hidden = false;
       goBtn.focus();
     }

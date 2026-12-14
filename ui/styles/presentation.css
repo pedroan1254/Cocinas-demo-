@@ -1,18 +1,18 @@
 /* ==========================================================================
-   Modo presentación: visor 3D a pantalla completa con una barra flotante
-   discreta, pensado para enseñar la cocina al cliente (portátil, pantalla
-   grande o tablet). Estética «Piedra y luz»: cristal oscuro, trazos finos y
-   acento ámbar solo en lo activo.
+   Modo presentación «Estudio»: visor a sangre, título arriba a la izquierda
+   y una barra blanca flotante con filete y sombra suave. La barra y el título
+   son blancos, así que se leen igual con el fondo claro «Estudio» que con el
+   oscuro «Ambiente».
    ========================================================================== */
 
 .pres {
-  --pres-glass: rgb(20 21 24 / 0.74);
-  --pres-glass-strong: rgb(20 21 24 / 0.9);
-  --pres-edge: rgb(255 244 224 / 0.14);
+  /* Altura del aviso (la fija presentation.ts) y posición de la barra: 12 px por encima del aviso. */
+  --pres-notice-h: 30px;
+  --pres-bar-bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--pres-notice-h) + 12px);
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #101113;
+  background: #f2f1ee;
   color: var(--c-ink);
   overflow: hidden;
 }
@@ -33,120 +33,116 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 28px max(20px, env(safe-area-inset-left));
-  background: linear-gradient(to bottom, rgb(8 8 10 / 0.66), transparent);
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
   pointer-events: none;
-  transition: opacity 0.7s var(--ease-out);
+  transition: opacity 0.18s ease;
 }
 .pres-top > * {
   pointer-events: auto;
 }
+/* Título en tinta sobre un fondo blanco discreto: contraste en «Estudio» y en «Ambiente». */
 .pres-id {
   min-width: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: var(--shadow-sm);
 }
 .pres-id__title {
-  font-family: var(--font-display);
-  font-size: clamp(1.15rem, 1rem + 1vw, 1.75rem);
+  font-size: var(--fs-md);
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--c-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 12px rgb(0 0 0 / 0.6);
 }
 .pres-id__sub {
-  margin-top: 2px;
-  color: var(--c-ink-soft);
-  font-size: 0.95rem;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
+  margin-top: 1px;
+  color: var(--c-ink-muted);
+  font-size: var(--fs-sm);
 }
 .pres-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex: none;
+  padding: 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-sm);
 }
 
-/* ---------- Botones de cristal ---------- */
+/* ---------- Botones silenciosos ---------- */
 .pres-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--pres-edge);
-  border-radius: 999px;
-  background: var(--pres-glass);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  color: var(--c-ink);
-  font-size: 0.92rem;
-  font-weight: 550;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-ink-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background-color 0.25s,
-    border-color 0.25s,
-    color 0.25s;
+    background-color 0.14s ease,
+    color 0.14s ease;
 }
 .pres-btn .icon {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 .pres-btn--icon {
   padding: 0;
 }
 .pres-btn:hover {
-  background: rgb(38 39 43 / 0.86);
-  border-color: rgb(255 244 224 / 0.28);
+  background: var(--c-surface-2);
+  color: var(--c-ink);
 }
 .pres-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus);
 }
-.pres-btn--bar {
-  border-color: transparent;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  color: var(--c-ink-soft);
-}
-.pres-btn--bar:hover {
-  background: rgb(255 255 255 / 0.07);
-  border-color: transparent;
-  color: var(--c-ink);
-}
 .pres-btn--bar[aria-pressed="true"],
 .pres-btn--bar[aria-expanded="true"] {
   color: var(--c-accent);
-  background: rgb(var(--c-accent-rgb) / 0.13);
-  border-color: rgb(var(--c-accent-rgb) / 0.42);
+  background: var(--c-accent-soft);
+}
+@media (pointer: coarse) {
+  .pres-btn {
+    min-height: var(--tap);
+    min-width: var(--tap);
+  }
 }
 
 /* ---------- Barra inferior ---------- */
 .pres-bar {
   position: absolute;
   left: 50%;
-  bottom: max(44px, calc(env(safe-area-inset-bottom) + 34px));
+  bottom: var(--pres-bar-bottom);
   z-index: 3;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 4px;
   max-width: calc(100% - 24px);
-  padding: 6px;
-  border: 1px solid var(--pres-edge);
-  border-radius: 999px;
-  background: var(--pres-glass);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  padding: 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-surface);
   box-shadow: var(--shadow);
   overflow-x: auto;
   scrollbar-width: none;
-  transition: opacity 0.7s var(--ease-out);
+  transition: opacity 0.18s ease;
 }
 .pres-bar::-webkit-scrollbar {
   display: none;
@@ -158,25 +154,35 @@
 }
 .pres-sep {
   width: 1px;
-  height: 24px;
+  height: 20px;
   flex: none;
-  background: var(--pres-edge);
+  background: var(--c-line);
   margin-inline: 4px;
 }
+/* Aviso de IA: texto pequeño sobre fondo blanco discreto (legible con ambos fondos). */
 .pres-notice {
   position: absolute;
-  inset: auto 0 max(10px, env(safe-area-inset-bottom)) 0;
+  left: 12px;
+  right: 12px;
+  width: fit-content;
+  margin-inline: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
   z-index: 3;
-  padding-inline: 16px;
-  text-align: center;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.92);
   font-size: var(--fs-xs);
   line-height: 1.3;
-  color: var(--c-ink-soft);
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
+  color: var(--c-ink-muted);
   pointer-events: none;
 }
-.pres-notice span {
-  color: var(--c-accent);
+.pres-notice .icon {
+  width: 14px;
+  height: 14px;
+  margin-top: 0.05em;
 }
 
 /* ---------- Reposo: la interfaz se atenúa y reaparece al mover o tocar ---------- */
@@ -185,7 +191,7 @@
 }
 .pres.is-idle .pres-bar,
 .pres.is-idle .pres-top {
-  opacity: 0.12;
+  opacity: 0.15;
 }
 .pres.is-idle .pres-bar:has(:focus-visible),
 .pres.is-idle .pres-top:has(:focus-visible) {
@@ -196,7 +202,7 @@
 .pres-sheet {
   position: absolute;
   left: 50%;
-  bottom: calc(max(44px, env(safe-area-inset-bottom) + 34px) + 66px);
+  bottom: calc(var(--pres-bar-bottom) + 58px);
   z-index: 2;
   transform: translateX(-50%);
   width: min(780px, calc(100% - 24px));
@@ -204,11 +210,9 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 20px clamp(16px, 3vw, 28px) 24px;
-  border: 1px solid var(--pres-edge);
-  border-radius: 22px;
-  background: var(--pres-glass-strong);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-surface);
   box-shadow: var(--shadow-lg);
 }
 .pres-sheet[hidden] {
@@ -218,19 +222,17 @@
   outline: none;
 }
 .pres-sheet--wide {
-  background: rgb(16 17 19 / 0.96);
   top: 72px;
-  bottom: calc(max(44px, env(safe-area-inset-bottom) + 34px) + 66px);
+  bottom: calc(var(--pres-bar-bottom) + 58px);
   width: min(1120px, calc(100% - 24px));
   max-height: none;
 }
 .pres-sheet.is-in {
-  animation: pres-sheet-in 0.4s var(--ease-out);
+  animation: pres-sheet-in 0.18s ease-out;
 }
 @keyframes pres-sheet-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 14px);
   }
 }
 .pres-sheet__head {
@@ -241,15 +243,14 @@
   margin-bottom: 14px;
 }
 .pres-sheet__title {
-  font-family: var(--font-display);
-  font-size: clamp(1.1rem, 1rem + 0.6vw, 1.45rem);
+  font-size: var(--fs-lg);
   font-weight: 600;
 }
 
 /* Acabados */
 .pres-finishes {
   display: grid;
-  gap: 20px 36px;
+  gap: 22px 36px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 .pres-fs {
@@ -268,48 +269,44 @@
   gap: 2px 10px;
   margin-bottom: 8px;
   padding: 0;
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--c-ink-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--c-ink);
 }
 .pres-fs__current {
-  font-size: 0.95rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--c-ink);
+  font-weight: 400;
+  color: var(--c-ink-muted);
 }
 .pres-dots {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px;
 }
-.pres-dot {
+/* Muestras circulares con anillo fino; el área táctil llega a 44 px con el relleno. */
+.pres-dot.swatch {
   position: relative;
   width: 44px;
   height: 44px;
   flex: none;
-  display: block;
+  display: grid;
+  place-items: center;
+}
+.pres-dot .swatch__input {
+  inset: 0;
 }
 .pres-dot .swatch__chip {
   display: block;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
 }
-.pres-dot .swatch__input:focus-visible + .swatch__chip {
-  box-shadow:
-    0 0 0 2px var(--c-bg),
-    0 0 0 4px var(--c-accent),
-    0 0 14px 3px rgb(var(--c-accent-rgb) / 0.32);
-}
 .pres-pills {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--c-surface-2);
 }
 .pres-pill {
   position: relative;
@@ -325,25 +322,24 @@
 .pres-pill span {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--pres-edge);
-  border-radius: 999px;
-  font-size: 0.92rem;
-  color: var(--c-ink-soft);
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--c-ink-muted);
   transition:
-    background-color 0.25s,
-    border-color 0.25s,
-    color 0.25s;
+    background-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
 }
 .pres-pill:hover span {
-  border-color: rgb(255 244 224 / 0.3);
   color: var(--c-ink);
 }
 .pres-input:checked + span {
-  color: var(--c-accent);
-  background: rgb(var(--c-accent-rgb) / 0.13);
-  border-color: rgb(var(--c-accent-rgb) / 0.5);
+  color: var(--c-ink);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-sm);
 }
 .pres-input:focus-visible + span {
   box-shadow: var(--focus);
@@ -354,7 +350,7 @@
 .pres-note {
   grid-column: 1 / -1;
   color: var(--c-ink-muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 
 /* Planta */
@@ -377,7 +373,7 @@
   display: flex;
   align-items: center;
   cursor: pointer;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 
 /* ---------- Pantallas estrechas y móvil en horizontal ---------- */
@@ -400,29 +396,30 @@
   .pres-id__sub {
     display: none;
   }
-  /* El aviso de IA ocupa dos líneas: la barra y la hoja suben para dejarle aire. */
+  /* La barra pasa a dos filas centradas (solo iconos) para que quepa entera. */
   .pres-bar {
-    bottom: max(64px, calc(env(safe-area-inset-bottom) + 54px));
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
+    width: max-content;
+    max-width: calc(100% - 24px);
+  }
+  .pres-sep {
+    display: none;
   }
   .pres-sheet {
-    bottom: calc(max(64px, env(safe-area-inset-bottom) + 54px) + 66px);
-    max-height: calc(100% - 230px);
+    bottom: calc(var(--pres-bar-bottom) + 106px);
+    max-height: calc(100% - 270px);
   }
 }
 @media (max-height: 520px) {
   .pres-top {
     padding-top: max(8px, env(safe-area-inset-top));
-    padding-bottom: 14px;
   }
   .pres-id__sub {
     display: none;
   }
-  .pres-bar {
-    bottom: max(30px, calc(env(safe-area-inset-bottom) + 22px));
-  }
   .pres-sheet {
-    bottom: calc(max(30px, env(safe-area-inset-bottom) + 22px) + 62px);
-    max-height: calc(100% - 140px);
     padding-block: 12px 14px;
   }
   .pres-sheet--wide {
@@ -431,9 +428,6 @@
   }
   .pres-plan svg {
     max-height: calc(100dvh - 240px);
-  }
-  .pres-notice {
-    bottom: 6px;
   }
 }
 

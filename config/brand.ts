@@ -21,18 +21,21 @@ export interface BrandConfig {
     greeting: string;
   };
   colors: {
-    /** Fondo general (piedra sinterizada grafito). */
+    /** Fondo general (papel blanco roto, liso). */
     background: string;
     surface: string;
     surfaceAlt: string;
     ink: string;
     inkMuted: string;
     line: string;
-    /** Luz de marca (LED cálido): acción principal, foco y cotas. Debe tener contraste AA con `accentInk`. */
+    /** Acción principal (botón primario, grafito). Debe tener contraste AA con `primaryInk`. */
+    primary: string;
+    primaryInk: string;
+    /** Azul tinta: selección, foco, enlaces y cotas. Debe tener contraste AA con `accentInk`. */
     accent: string;
     accentInk: string;
     accentSoft: string;
-    /** Color secundario para detalles (cotas, insignias). */
+    /** Color secundario para detalles (medidas atenuadas en el asistente). */
     highlight: string;
     danger: string;
     warning: string;
@@ -71,8 +74,9 @@ export const brand: BrandConfig = {
   productName: `${NAME} Cocinas`,
   fileSlug: "marca-cocinas",
   tagline: "Tu cocina a medida, diseñada en minutos",
+  // Placa de color de marca (currentColor) con el trazo de una cocina en blanco: funciona en grafito sobre papel.
   logoSvg:
-    '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="3" y="3" width="26" height="26" rx="7" fill="currentColor"/><path d="M9 21.5V11h14v10.5M9 15.5h14M16 15.5v6" fill="none" stroke="#17130B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="3" y="3" width="26" height="26" rx="6" fill="currentColor"/><path d="M9 21.5V11h14v10.5M9 15.5h14M16 15.5v6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   assistant: {
     name: "Nova",
     title: "Nova, tu diseñadora de cocinas con IA",
@@ -80,22 +84,24 @@ export const brand: BrandConfig = {
       "Hola, soy Nova. Dime cómo es tu cocina y te propongo una distribución a medida que podrás ver en 3D.",
   },
   colors: {
-    background: "#131416",
-    surface: "#1C1D20",
-    surfaceAlt: "#25272B",
-    ink: "#F4F1EA",
-    inkMuted: "#A3A7AD",
-    line: "#34363B",
-    accent: "#EBBB74",
-    accentInk: "#1B1409",
-    accentSoft: "#2B2418",
-    highlight: "#F2C887",
-    danger: "#FF9C8D",
-    warning: "#F0B24E",
-    success: "#86D6A4",
+    background: "#F4F3F0",
+    surface: "#FFFFFF",
+    surfaceAlt: "#F0EFEB",
+    ink: "#1C1D1F",
+    inkMuted: "#5E615F",
+    line: "#E3E1DC",
+    primary: "#1C1D1F",
+    primaryInk: "#FFFFFF",
+    accent: "#2F5D8A",
+    accentInk: "#FFFFFF",
+    accentSoft: "#E8EEF5",
+    highlight: "#2F5D8A",
+    danger: "#B3261E",
+    warning: "#8A5A00",
+    success: "#1E6B45",
   },
   seo: {
-    themeColor: "#131416",
+    themeColor: "#F4F3F0",
   },
   business: {
     legalName: `${NAME} Interiorismo S.L.`,

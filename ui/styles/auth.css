@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Acceso de tiendas: zona de cuenta en la cabecera, diálogo de acceso y de
-   contraseña. Solo tokens de base.css. El movimiento reducido lo aplana la
-   regla global de base.css.
+   Cuenta del diseñador: zona de cuenta en la barra superior y diálogos
+   (ficha del cliente, confirmación, contraseña). Solo tokens de base.css;
+   el movimiento reducido lo aplana la regla global de base.css.
    ========================================================================== */
 
 /* ---------- Cuenta (barra superior) ---------- */
@@ -48,33 +48,29 @@
   overflow-y: auto;
   background: var(--c-surface);
   color: var(--c-ink);
-  border-top: 1px solid var(--c-edge);
-  box-shadow: var(--edge), var(--shadow-lg);
-}
-.auth-dialog::backdrop {
-  background: rgb(6 6 8 / 0.78);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--shadow-lg);
 }
 .auth-dialog[open] {
-  animation: dialog-in 0.4s var(--ease-out);
+  animation: dialog-in 0.2s var(--ease-out);
 }
 .auth-dialog__body {
-  padding: 28px clamp(20px, 5vw, 32px) 24px;
+  padding: 24px clamp(20px, 5vw, 28px) 20px;
   display: grid;
   gap: 12px;
 }
 .auth-dialog__icon {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: var(--c-accent);
-  background: var(--c-accent-soft);
-  border: 1px solid rgb(var(--c-accent-rgb) / 0.28);
+  color: var(--c-ink);
+  border: 1px solid var(--c-line-strong);
 }
 .auth-dialog__icon .icon {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 .auth-dialog__title {
   font-size: var(--fs-lg);
@@ -96,14 +92,14 @@
 .auth-reveal {
   position: absolute;
   top: 50%;
-  right: 4px;
+  right: 3px;
   transform: translateY(-50%);
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: transparent;
   color: var(--c-ink-muted);
   cursor: pointer;
@@ -122,8 +118,8 @@
 .auth-error {
   min-height: 0;
   color: var(--c-danger);
-  font-size: var(--fs-base);
-  font-weight: 550;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 .auth-error:empty {
   display: none;
@@ -135,8 +131,8 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 8px;
+  margin-top: 8px;
 }
 .auth-submit {
   flex: 1 1 auto;
@@ -194,7 +190,7 @@
   top: 0.5px;
   width: 3px;
   height: 7px;
-  border: solid var(--c-bg);
+  border: solid #fff;
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }

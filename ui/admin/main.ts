@@ -1,4 +1,3 @@
-import "@fontsource-variable/geologica/wght.css";
 import "@fontsource-variable/instrument-sans/index.css";
 import "../styles/tokens.css";
 import "../styles/admin.css";

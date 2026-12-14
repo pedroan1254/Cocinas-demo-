@@ -34,12 +34,10 @@ export function createLoginScreen(host: HTMLElement, opts: LoginScreenOpts) {
   );
 
   host.replaceChildren(
-    h("div", { class: "login__glow", "aria-hidden": "true" }),
     h(
       "div",
       { class: "login__panel" },
       h("div", { class: "login__brand" }, h("span", { class: "brand__logo" }, svgIcon(brand.logoSvg, "brand__logo-svg")), h("span", { class: "login__brand-name" }, brand.productName)),
-      h("span", { class: "login__line", "aria-hidden": "true" }),
       h("h1", { id: "login-title", class: "login__title" }, "Acceso para diseñadores"),
       h("p", { class: "login__lead" }, `Entra con el usuario y la contraseña de tu empresa para preparar las cocinas de tus clientes.`),
       form,

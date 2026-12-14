@@ -1,25 +1,25 @@
 ---
-version: 1
+version: 2
 slug: "index-html"
 primary_target: "index.html"
-related_targets: ["ui/components/workspace.ts","ui/components/wizard.ts"]
+related_targets: ["ui/components/workspace.ts","ui/components/wizard.ts","ui/components/presentation.ts","renderer/viewer.ts"]
 ---
 
-# Superficie: landing, asistente y espacio de trabajo
+# Superficie: app del diseñador (acceso, proyectos, asistente, espacio de trabajo y presentación)
 
-Modo: landing = Persuade; asistente y espacio de trabajo = Operate.
-Público: tiendas de cocinas (deben ver una herramienta potente y fiable) y su cliente final (debe ilusionarse con su cocina).
+Modo: Operate en todas las pantallas; el modo presentación deja que la cocina lo ocupe todo.
+Público: el diseñador de la empresa (herramienta seria y fiable) y, en la reunión, su cliente (que debe ilusionarse con la cocina).
 
 ## Direction contract
 
-THESIS: La cocina se presenta como en un showroom de noche: el producto (la cocina 3D a medida) iluminado sobre piedra oscura. Se rechaza la landing clara de titular, subtítulo y fila de tarjetas iguales, y la paleta crema/terracota anterior.
+THESIS: La app es la mesa de trabajo de un estudio de interiorismo: papel blanco roto, trazo grafito y cotas en azul tinta; la cocina se ve como en una fotografía de catálogo. Se rechaza el tema oscuro con ámbar «Piedra y luz», que parecía un juego infantil.
 
-OWN-WORLD: Fondo de piedra sinterizada grafito con veta muy sutil (textura procedural ligera), superficies en grafito más claro con canto fino, luz LED cálida (≈3000 K, ámbar champán) como único acento para líneas, foco y acción principal, blanco luminoso para el texto y gris acero para el secundario. Sans nítida y amplia con mucho aire; cifras tabulares para medidas. Las líneas de luz sustituyen a bordes y separadores.
+OWN-WORLD: Fondo papel liso, paneles blancos con filete de 1 px y sombra muy suave, una sola familia sans (Instrument Sans), un único botón primario grafito por vista, el resto secundario o silencioso, azul tinta solo para selección, foco y cotas. Visor con luz de estudio neutra, fondo claro degradado y sombra de contacto.
 
-STORY: El visitante entiende que diseña su cocina real con sus medidas, cree que el resultado cabe y se fabrica (reglas y cotas a la vista) y pulsa «Diseña tu cocina».
+STORY: El diseñador abre un proyecto, ajusta la cocina sin ruido visual y, en la reunión, la enseña a pantalla completa como si fuera una lámina de proyecto.
 
-FIRST VIEWPORT: Cocina 3D real del visor a gran escala, encendida sobre la piedra, ocupando la mitad derecha o el fondo; a la izquierda el titular, una línea de prueba con cotas y el CTA luminoso; una tira de luz recorre la escena al cargar.
+FIRST VIEWPORT: En el espacio de trabajo, la cocina 3D bien iluminada ocupa la mayor parte; la cabecera es una línea con el título y una sola acción destacada, «Presentar».
 
-FORM: Piedra y luz (showroom nocturno), candidata 1 de la lista ordenada, elegida por el propietario frente a la asignada (3, «Laca y canto»). seed:e116aa4c50a70954 (tirada degradada, sin rivales).
+FORM: Estudio claro, elegido por el propietario el 2026-12-14 frente a «Grafito sobrio».
 
 FINISH: unreviewed and undocumented is unfinished

@@ -51,12 +51,11 @@ const TOP = 26;
 const BOTTOM = 266;
 
 type RGB = [number, number, number];
-const INK: RGB = [29, 33, 31];
-const MUTED: RGB = [102, 107, 112];
-const RULE: RGB = [222, 216, 205];
+/** Grafito para texto y trazos, gris para lo secundario y azul tinta solo para el remate de los títulos. */
+const INK: RGB = hexToRgb(brand.colors.ink);
+const MUTED: RGB = hexToRgb(brand.colors.inkMuted);
+const RULE: RGB = hexToRgb(brand.colors.line);
 const ACCENT: RGB = hexToRgb(brand.colors.accent);
-/** Acento oscurecido para texto sobre blanco (el ámbar claro no tiene contraste suficiente). */
-const ACCENT_TEXT: RGB = [Math.round(ACCENT[0] * 0.5), Math.round(ACCENT[1] * 0.5), Math.round(ACCENT[2] * 0.5)];
 
 const PRODUCER_PLACEHOLDER = "X".repeat(20);
 
@@ -146,8 +145,8 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
     font("bold", 16, INK);
     text(s, M, y + 5);
     doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-    doc.setLineWidth(0.7);
-    doc.line(M, y + 8.5, M + 16, y + 8.5);
+    doc.setLineWidth(0.6);
+    doc.line(M, y + 8.5, M + 12, y + 8.5);
     y += 15;
     if (sub) {
       font("normal", 9.5, MUTED);
@@ -173,13 +172,8 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
   text(brand.tagline, brandX, 32.2);
   rule(40);
 
-  font("bold", 8.5, ACCENT_TEXT);
-  doc.setCharSpace(1.2);
-  text("PROPUESTA DE COCINA", M, 55);
-  doc.setCharSpace(0);
-
-  font("bold", 27, INK);
-  let ty = 66;
+  font("bold", 26, INK);
+  let ty = 58;
   for (const l of wrap(title, CW).slice(0, 2)) {
     text(l, M, ty);
     ty += 11;
@@ -201,7 +195,7 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
     }
   }
   font("normal", 10, MUTED);
-  text(formatDateEs(date), M, y + 3);
+  text(`Propuesta de cocina · ${formatDateEs(date)}`, M, y + 3);
   y += 9;
 
   const coverY = Math.max(y + 4, 98);
@@ -216,10 +210,8 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
 
   const note = clampText(input.note, 700);
   if (note) {
-    font("bold", 8.5, ACCENT_TEXT);
-    doc.setCharSpace(0.8);
-    text("NOTA", M, y);
-    doc.setCharSpace(0);
+    font("bold", 9.5, INK);
+    text("Nota para el cliente", M, y);
     y += 5.5;
     font("normal", 10.5, INK);
     const maxLines = Math.max(1, Math.floor((BOTTOM - y) / 5.2));
@@ -281,18 +273,16 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
     if (f.color) {
       const [r, g, b] = hexToRgb(f.color);
       doc.setFillColor(r, g, b);
-      doc.setDrawColor(190, 184, 172);
+      doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
       doc.setLineWidth(0.3);
       doc.circle(M + 4.2, y + 4, 3.8, "FD");
     } else {
-      doc.setDrawColor(190, 184, 172);
+      doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
       doc.setLineWidth(0.3);
       doc.circle(M + 4.2, y + 4, 3.8, "S");
     }
-    font("normal", 8, MUTED);
-    doc.setCharSpace(0.5);
-    text(f.label.toUpperCase(), M + 14, y + 2.6);
-    doc.setCharSpace(0);
+    font("normal", 8.5, MUTED);
+    text(f.label, M + 14, y + 2.6);
     font("bold", 11, INK);
     text(fit(f.value, CW - 14), M + 14, y + 8);
     y += 12.5;

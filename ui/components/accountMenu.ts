@@ -44,7 +44,7 @@ export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
     const panel = h("div", { class: "menu__panel", id: menuId, hidden: true }, h("p", { class: "account__who" }, h("strong", { class: "account__tenant" }, state.tenantName), h("span", {}, h("span", { class: "sr-only" }, "Usuario: "), state.username)), h("ul", { class: "menu__list", role: "list" }, item("Cambiar contraseña", ICONS.key, opts.onChangePassword), item("Salir", ICONS.logout, opts.onSignOut)));
     const trigger = h(
       "button",
-      { type: "button", class: "btn btn--ghost btn--sm account__trigger menu__trigger", "aria-label": `Cuenta de ${state.tenantName}`, "aria-expanded": "false", "aria-controls": menuId, "aria-haspopup": "true" },
+      { type: "button", class: "btn btn--quiet btn--sm account__trigger menu__trigger", "aria-label": `Cuenta de ${state.tenantName}`, "aria-expanded": "false", "aria-controls": menuId, "aria-haspopup": "true" },
       svgIcon(ICONS.user),
       h("span", { class: "account__name" }, state.tenantName),
       svgIcon(ICONS.chevron, "icon menu__chevron"),
