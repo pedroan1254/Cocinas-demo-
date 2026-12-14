@@ -1,7 +1,5 @@
 import { KitchenDesignSchema, type KitchenDesign } from "../schema/design";
-import { estimateQuote } from "../quote";
 import { projectsJson } from "./api";
-import { getPricing } from "./pricingContext";
 import { isStatus, type ProjectStatusId } from "./projectStatus";
 
 /** Datos del cliente tal y como los devuelve el servidor (`null` = vacío). */
@@ -19,7 +17,6 @@ export interface ProjectSummary {
   client: { name: string; phone: string | null; email: string | null };
   hasDesign: boolean;
   designSummary: string;
-  quoteTotal: number | null;
   status: ProjectStatusId;
   createdAt: string;
   updatedAt: string;
@@ -30,7 +27,6 @@ export interface ProjectFull {
   title: string;
   client: ClientData;
   design: KitchenDesign | null;
-  quoteTotal: number | null;
   status: ProjectStatusId;
   createdAt: string;
   updatedAt: string;
@@ -63,7 +59,6 @@ export function toSummary(raw: unknown): ProjectSummary | null {
     client: { name: str(r.client?.name), phone: strOrNull(r.client?.phone), email: strOrNull(r.client?.email) },
     hasDesign: r.hasDesign === true,
     designSummary: str(r.designSummary),
-    quoteTotal: typeof r.quoteTotal === "number" ? r.quoteTotal : null,
     status: isStatus(r.status) ? r.status : "borrador",
     createdAt: str(r.createdAt),
     updatedAt: str(r.updatedAt),
@@ -80,14 +75,13 @@ export function toProject(raw: unknown): ProjectFull | null {
     title: base.title,
     client: { name: base.client.name, phone: base.client.phone, email: base.client.email, address: strOrNull(r.client?.address), notes: strOrNull(r.client?.notes) },
     design: design.success ? design.data : null,
-    quoteTotal: base.quoteTotal,
     status: base.status,
     createdAt: base.createdAt,
     updatedAt: base.updatedAt,
   };
 }
 
-/** Cuerpo de POST/PUT. Los textos vacíos se omiten; el total orientativo sale del diseño. */
+/** Cuerpo de POST/PUT. Los textos vacíos se omiten. */
 export function buildSaveBody(p: { title: string; status: ProjectStatusId; client: ClientData; design: KitchenDesign | null }) {
   const client: Record<string, unknown> = { name: p.client.name, privacyInformed: true };
   for (const k of ["phone", "email", "address", "notes"] as const) if (p.client[k]) client[k] = p.client[k];
@@ -95,7 +89,6 @@ export function buildSaveBody(p: { title: string; status: ProjectStatusId; clien
     title: p.title,
     client,
     design: p.design,
-    quoteTotal: p.design ? Math.round(estimateQuote(p.design, undefined, getPricing()).total * 100) / 100 : null,
     status: p.status,
   };
 }

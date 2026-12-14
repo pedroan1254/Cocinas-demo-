@@ -4,16 +4,15 @@
  *
  * Qué cuenta como mueble: los módulos de los tramos (bajos y columnas), los de la
  * isla/península y los muebles altos. Las regletas/rellenos (`filler`) NO son muebles:
- * no aparecen en `items`, se resumen en `fillers` y se valoran aparte.
+ * no aparecen en `items`, se resumen en `fillers`.
  * El frigorífico libre sí aparece (como hueco con su electrodoméstico) pero no lleva
- * cuerpo de mueble en el presupuesto.
+ * cuerpo de mueble en el despiece.
  */
 import { COUNTERTOPS, DOOR_STYLES, FRONT_FINISHES, HANDLES, findFinish } from "../config/catalog";
-import type { ApplianceKey, CutoutKey } from "../config/pricing";
 import { counterSpans } from "../renderer/layout";
 import { isTall, type BaseModule, type KitchenDesign, type Upper, type WallId } from "../schema/design";
 import { moduleDepth, tallHeight, upperBottom, WALL_ORDER } from "../validation/geometry";
-import type { CountertopPiece, CutList, CutListCategory, CutListItem } from "./types";
+import type { ApplianceKey, CountertopPiece, CutList, CutListCategory, CutListItem, CutoutKey } from "./types";
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const round1 = (n: number) => Math.round(n * 10) / 10;

@@ -55,14 +55,12 @@ export interface BrandConfig {
       country: string;
     };
     openingHours: string[];
-    priceRange: string;
   };
   legal: {
     aiNotice: string;
     privacyUrl: string;
     termsUrl: string;
     cookiesUrl: string;
-    footerText: string;
   };
 }
 
@@ -112,7 +110,6 @@ export const brand: BrandConfig = {
       country: "ES",
     },
     openingHours: ["Mo-Fr 10:00-14:00", "Mo-Fr 16:30-20:00", "Sa 10:00-14:00"],
-    priceRange: "€€",
   },
   legal: {
     aiNotice:
@@ -120,7 +117,5 @@ export const brand: BrandConfig = {
     privacyUrl: "/privacidad",
     termsUrl: "/aviso-legal",
     cookiesUrl: "/cookies",
-    footerText:
-      "Los presupuestos son orientativos y no constituyen una oferta vinculante. Las medidas definitivas se toman en una visita técnica.",
   },
 };

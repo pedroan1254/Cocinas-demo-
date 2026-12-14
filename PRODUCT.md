@@ -14,7 +14,7 @@ web
 
 ## Product Purpose
 
-Diseñar en minutos una cocina a medida a partir de las medidas reales de la estancia (paredes, huecos, tomas), con propuesta de distribución generada por IA, comprobación automática de ergonomía y visualización 3D propia y determinista. Éxito: el cliente final ve una cocina que cabe y le gusta, y la empresa convierte ese diseño en una venta en la reunión (presentación, presupuesto y propuesta en PDF).
+Diseñar en minutos una cocina a medida a partir de las medidas reales de la estancia (paredes, huecos, tomas), con propuesta de distribución generada por IA, comprobación automática de ergonomía y visualización 3D propia y determinista. Éxito: el cliente final ve una cocina que cabe y le gusta, y la empresa convierte ese diseño en una venta en la reunión (presentación y propuesta en PDF). La app no calcula precios: los pone la empresa.
 
 ## Positioning
 
@@ -24,7 +24,7 @@ La propuesta parte de las medidas reales y se valida con reglas de fabricación 
 
 - Preparación en la oficina (escritorio) y reunión con el cliente (pantalla grande, portátil o tablet).
 - Sin web pública ni landing: la app no se indexa.
-- Flujo: acceso del diseñador → proyectos → ficha del cliente → asistente de 4 pasos (estancia, distribución, electrodomésticos, estilo) → espacio de trabajo con visor 3D, planta acotada, chat de ajustes, variantes, editor manual y presupuesto → modo presentación en la reunión → propuesta en PDF.
+- Flujo: acceso del diseñador → proyectos → ficha del cliente → asistente de 4 pasos (estancia, distribución, electrodomésticos, estilo) → espacio de trabajo con visor 3D, planta acotada, chat de ajustes, variantes, editor manual y despiece → modo presentación en la reunión → propuesta en PDF.
 - Medidas en centímetros, con la unidad siempre visible. Interfaz en español.
 
 ## Capabilities and Constraints
@@ -34,7 +34,7 @@ La propuesta parte de las medidas reales y se valida con reglas de fabricación 
 - Aviso obligatorio visible: «Diseños generados con inteligencia artificial. Revisa las medidas con un profesional antes de fabricar.»
 - Accesibilidad AA, teclado, `prefers-reduced-motion`, responsive móvil, tablet y escritorio.
 - Sin dependencias de terceros en el navegador (CSP `self`); fuentes autoalojadas.
-- Proyectos de clientes guardados en el servidor, presupuesto orientativo y despiece, modo presentación y propuesta en PDF (fase 3).
+- Proyectos de clientes guardados en el servidor, despiece, modo presentación y propuesta en PDF (fase 3). Sin precios (fase 4).
 
 ## Brand Commitments
 

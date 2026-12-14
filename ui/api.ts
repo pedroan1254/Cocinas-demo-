@@ -1,7 +1,6 @@
 import { brand } from "../config/brand";
 import type { KitchenDesign } from "../schema/design";
 import type { DesignRequest } from "../schema/request";
-import { setPricing } from "./pricingContext";
 
 export type ProgressStep = "analyzing" | "generating" | "validating" | "fixing" | "done";
 export interface Quota {
@@ -293,14 +292,11 @@ const PROJECTS_FALLBACK = "No hemos podido completar la operación con el proyec
 export async function login(username: string, password: string): Promise<SessionInfo> {
   const info = toSessionInfo(await requestJson("POST", "/api/auth/login", { username, password }));
   if (!info) throw new ApiError(SESSION_FALLBACK);
-  // Los precios de la empresa llegan con /me; si falla, se usan los de por defecto.
-  await fetchSession();
   return info;
 }
 
 export async function logout(): Promise<void> {
   await requestJson("POST", "/api/auth/logout").catch(() => undefined);
-  setPricing();
 }
 
 export async function changePassword(current: string, next: string): Promise<void> {
@@ -312,9 +308,8 @@ export async function fetchSession(): Promise<{ session: SessionInfo; quota: Quo
   try {
     const res = await fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } });
     if (!res.ok) return null;
-    const body = (await res.json()) as unknown & { quota?: unknown; pricing?: unknown };
+    const body = (await res.json()) as unknown & { quota?: unknown };
     const session = toSessionInfo(body);
-    setPricing(session ? body.pricing : undefined);
     return session ? { session, quota: toQuotaInfo(body.quota) } : null;
   } catch {
     return null;

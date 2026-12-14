@@ -174,15 +174,15 @@ describe("guardado automático", () => {
 
 describe("datos de proyecto", () => {
   const design = designFor(linealRequest);
-  it("el cuerpo de guardado omite vacíos y calcula el total orientativo", () => {
+  it("el cuerpo de guardado omite vacíos y no lleva importes", () => {
     const body = buildSaveBody({ title: "Cocina de Ana", status: "presentado", client: { name: "Ana", phone: null, email: "a@b.es", address: null, notes: "" }, design });
     expect(body.client).toEqual({ name: "Ana", email: "a@b.es", privacyInformed: true });
-    expect(body.quoteTotal).toBeGreaterThan(0);
+    expect(body).not.toHaveProperty("quoteTotal");
     expect(body.status).toBe("presentado");
-    expect(buildSaveBody({ title: "", status: "borrador", client: { name: "Ana", phone: null, email: null, address: null, notes: null }, design: null }).quoteTotal).toBeNull();
+    expect(buildSaveBody({ title: "", status: "borrador", client: { name: "Ana", phone: null, email: null, address: null, notes: null }, design: null }).design).toBeNull();
   });
   it("lee proyectos del servidor con valores por defecto seguros", () => {
-    expect(toSummary({ id: "x", client: { name: "Ana" }, status: "raro" })).toMatchObject({ id: "x", status: "borrador", hasDesign: false, quoteTotal: null });
+    expect(toSummary({ id: "x", client: { name: "Ana" }, status: "raro" })).toMatchObject({ id: "x", status: "borrador", hasDesign: false });
     expect(toSummary({})).toBeNull();
     const full = toProject({ id: "x", title: "T", client: { name: "Ana", address: "Calle 1" }, design, status: "aceptado" });
     expect(full?.design?.id).toBe(design.id);

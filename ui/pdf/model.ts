@@ -4,7 +4,7 @@
  */
 import { COUNTERTOPS, DOOR_STYLES, FLOORS, FRONT_FINISHES, HANDLES, TILES, findFinish, type FinishOption } from "../../config/catalog";
 import type { KitchenDesign } from "../../schema/design";
-import { formatCm, formatDecimal, formatEuros, type CutList, type Quote } from "../../quote";
+import { formatCm, formatDecimal, type CutList } from "../../quote";
 
 /** Datos del proyecto y del cliente que aporta quien monta el espacio de trabajo. */
 export interface ProjectInfo {
@@ -66,37 +66,6 @@ export function pdfText(text: string): string {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 }
 
-/* ---------- Presupuesto ---------- */
-
-export interface QuoteRow {
-  label: string;
-  detail: string;
-  amount: string;
-}
-
-export function quoteRows(quote: Quote): QuoteRow[] {
-  return quote.lines.map((l) => ({ label: l.label, detail: l.detail, amount: formatEuros(l.amount) }));
-}
-
-export interface QuoteSums {
-  subtotal: string;
-  vatLabel: string;
-  vat: string;
-  total: string;
-  range: string;
-}
-
-export function quoteSums(quote: Quote): QuoteSums {
-  const rate = Math.round(quote.vatRate * 100);
-  return {
-    subtotal: formatEuros(quote.subtotal),
-    vatLabel: `IVA (${rate} %)`,
-    vat: formatEuros(quote.vat),
-    total: formatEuros(quote.total),
-    range: `Entre ${formatEuros(quote.rangeMin)} y ${formatEuros(quote.rangeMax)}`,
-  };
-}
-
 /* ---------- Acabados ---------- */
 
 export interface FinishRow {
@@ -142,7 +111,7 @@ export function cutListRows(cut: CutList): string[][] {
   return cut.items.map((i) => [i.ref, i.zone, i.typeLabel, `${fmtNum(i.width)} × ${fmtNum(i.height)} × ${fmtNum(i.depth)}`, String(i.doors), String(i.drawers), i.appliance ?? "—"]);
 }
 
-/** Datos sueltos del despiece (encimera, zócalo, tiradores…), igual que en la pestaña Presupuesto. */
+/** Datos sueltos del despiece (encimera, zócalo, tiradores…), igual que en la pestaña Despiece. */
 export function cutListFacts(c: CutList): [string, string][] {
   const facts: [string, string][] = [];
   for (const p of c.countertops) {

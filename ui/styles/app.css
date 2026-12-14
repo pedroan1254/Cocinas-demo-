@@ -511,21 +511,9 @@
 }
 .prow__meta {
   display: grid;
-  grid-template-columns: 110px 130px minmax(0, 1fr);
+  grid-template-columns: 130px minmax(0, 1fr);
   align-items: center;
   gap: 8px 20px;
-}
-.prow__total {
-  font-variant-numeric: tabular-nums lining-nums;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.prow__total small {
-  display: block;
-  color: var(--c-ink-muted);
-  font-weight: 400;
-  font-size: var(--fs-xs);
-  line-height: 1.2;
 }
 .prow__status {
   display: inline-flex;
@@ -591,10 +579,6 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 6px 22px;
-  }
-  .prow__total small {
-    display: inline;
-    margin-left: 0.5em;
   }
   .prow__actions {
     grid-area: actions;

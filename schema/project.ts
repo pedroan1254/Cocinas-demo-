@@ -40,7 +40,6 @@ export const ProjectSaveSchema = z.object({
   client: ProjectClientSchema,
   /** Un proyecto puede existir sin diseño todavía (null). */
   design: KitchenDesignSchema.nullable(),
-  quoteTotal: z.number("Importe no válido.").finite().min(0, "No puede ser negativo.").max(100_000_000, "Importe demasiado alto.").nullish(),
   status: ProjectStatusSchema.default("borrador"),
 });
 export type ProjectSave = z.infer<typeof ProjectSaveSchema>;

@@ -21,7 +21,6 @@ export function projectsRouter(ctx: Ctx) {
     privacyInformedAt: new Date(p.privacyInformedAt).toISOString(),
     hasDesign: p.hasDesign,
     designSummary: p.designSummary,
-    quoteTotal: p.quoteTotal,
     status: p.status,
     createdAt: new Date(p.createdAt).toISOString(),
     updatedAt: new Date(p.updatedAt).toISOString(),
@@ -42,7 +41,6 @@ export function projectsRouter(ctx: Ctx) {
     clientNotes: d.client.notes ?? null,
     designJson: d.design ? JSON.stringify(d.design) : null,
     designSummary: d.design ? summarizeDesign(d.design) : "",
-    quoteTotal: d.quoteTotal ?? null,
     status: d.status,
   });
 

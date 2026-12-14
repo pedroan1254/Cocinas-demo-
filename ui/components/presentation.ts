@@ -2,13 +2,10 @@ import { brand } from "../../config/brand";
 import { COUNTERTOPS, DOOR_STYLES, FLOORS, FRONT_FINISHES, HANDLES, TILES, type FinishOption } from "../../config/catalog";
 import type { ViewPreset } from "../../renderer/viewer";
 import type { KitchenDesign, Materials } from "../../schema/design";
-import { formatEuros } from "../../quote";
 import { h, nextId, svgIcon } from "../dom";
-import { getPricing } from "../pricingContext";
 import { ICONS } from "../icons";
 import { floorPlanElement, floorPlanLegend } from "./floorPlan";
 import { layoutPhrase } from "./labels";
-import type { QuoteSnapshot } from "./quotePanel";
 import type { ProjectInfo } from "../pdf/model";
 import "../styles/presentation.css";
 
@@ -20,7 +17,6 @@ export interface PresentationCamera {
 
 export interface PresentationDeps {
   getDesign: () => KitchenDesign | null;
-  getQuote: () => QuoteSnapshot | null;
   getProjectInfo: () => ProjectInfo | null;
   cameras: PresentationCamera[];
   /** Estado actual del visor (la presentación lo lee tras cada cambio). */
@@ -29,7 +25,7 @@ export interface PresentationDeps {
   /** `true` = iluminación de showroom («Noche»); `false` = luz de día. */
   setNight: (night: boolean) => void;
   toggleOpen: () => void;
-  /** Mismo camino que la pestaña Acabados: diseño, deshacer, visor, presupuesto y guardado. */
+  /** Mismo camino que la pestaña Acabados: diseño, deshacer, visor y guardado. */
   changeMaterials: (patch: Partial<Materials>) => void;
   /** Mueve el visor 3D al contenedor de la presentación y lo devuelve al cerrar. */
   mountViewer: (host: HTMLElement) => void;
@@ -37,7 +33,7 @@ export interface PresentationDeps {
   announce: (msg: string) => void;
 }
 
-type SheetId = "finishes" | "plan" | "quote";
+type SheetId = "finishes" | "plan";
 
 interface Choice {
   id: string;
@@ -89,7 +85,7 @@ export function createPresentation(deps: PresentationDeps) {
     sectionBtns.set(id, b);
     return b;
   };
-  const sections = h("div", { class: "pres-group", role: "group", "aria-label": "Secciones" }, sectionBtn("finishes", "Acabados", ICONS.palette), sectionBtn("plan", "Planta", ICONS.plan), sectionBtn("quote", "Presupuesto", ICONS.euro));
+  const sections = h("div", { class: "pres-group", role: "group", "aria-label": "Secciones" }, sectionBtn("finishes", "Acabados", ICONS.palette), sectionBtn("plan", "Planta", ICONS.plan));
   const bar = h("div", { class: "pres-bar", role: "toolbar", "aria-label": "Controles de la presentación" }, camGroup, h("span", { class: "pres-sep", "aria-hidden": "true" }), lightGroup, openBtn, h("span", { class: "pres-sep", "aria-hidden": "true" }), sections);
   const notice = h("p", { class: "pres-notice" }, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice);
 
@@ -146,12 +142,9 @@ export function createPresentation(deps: PresentationDeps) {
     if (id === "finishes") {
       sheetTitle.textContent = "Acabados";
       sheetBody.replaceChildren(buildFinishes());
-    } else if (id === "plan") {
+    } else {
       sheetTitle.textContent = "Planta acotada";
       sheetBody.replaceChildren();
-    } else {
-      sheetTitle.textContent = "Presupuesto orientativo";
-      sheetBody.replaceChildren(buildQuote());
     }
     sheet.hidden = false;
     sheet.scrollTop = 0;
@@ -233,45 +226,6 @@ export function createPresentation(deps: PresentationDeps) {
     };
     syncFinishes();
     return wrap;
-  }
-
-  /* ---------- Presupuesto ---------- */
-  function buildQuote(): HTMLElement {
-    const snap = deps.getQuote();
-    if (!snap) return h("p", { class: "pres-note" }, "El presupuesto no está disponible todavía.");
-    const q = snap.quote;
-    const rate = Math.round(q.vatRate * 100);
-    return h(
-      "div",
-      { class: "pres-quote" },
-      h(
-        "div",
-        { class: "pres-quote__hero" },
-        h("p", { class: "pres-quote__total" }, formatEuros(q.total)),
-        h("p", { class: "pres-quote__vat" }, `IVA (${rate} %) incluido`),
-        h("p", { class: "pres-quote__range" }, `Entre ${formatEuros(q.rangeMin)} y ${formatEuros(q.rangeMax)}`),
-      ),
-      q.lines.length
-        ? h(
-            "ul",
-            { class: "pres-quote__lines", role: "list" },
-            ...q.lines.map((l) =>
-              h("li", { class: "pres-quote__line" }, h("span", { class: "pres-quote__text" }, h("span", { class: "pres-quote__label" }, l.label), l.detail ? h("span", { class: "pres-quote__detail" }, l.detail) : null), h("span", { class: "pres-quote__amount" }, formatEuros(l.amount))),
-            ),
-          )
-        : h("p", { class: "pres-note" }, "Todavía no hay muebles que valorar."),
-      h(
-        "dl",
-        { class: "pres-quote__sums" },
-        h("dt", {}, "Subtotal sin IVA"),
-        h("dd", {}, formatEuros(q.subtotal)),
-        h("dt", {}, `IVA (${rate} %)`),
-        h("dd", {}, formatEuros(q.vat)),
-        h("dt", { class: "is-total" }, "Total con IVA"),
-        h("dd", { class: "is-total" }, formatEuros(q.total)),
-      ),
-      h("p", { class: "pres-quote__foot" }, `Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(getPricing().vatRate * 100)} %), sujetos a medición y revisión en tienda.`),
-    );
   }
 
   /* ---------- Reposo de la barra ---------- */

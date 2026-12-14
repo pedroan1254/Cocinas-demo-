@@ -11,7 +11,7 @@ import { createChat, type ChatMessage } from "./chat";
 import { segmented, setRadioValue, swatchGroup } from "./fields";
 import { floorPlanElement, floorPlanLegend, floorPlanSvg } from "./floorPlan";
 import { createHistory } from "./history";
-import { createQuotePanel, type QuoteSnapshot } from "./quotePanel";
+import { createCutListPanel } from "./cutListPanel";
 import { layoutName, layoutPhrase } from "./labels";
 import { designStats } from "./stats";
 import { toast } from "./toast";
@@ -235,12 +235,12 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     announce: opts.announce,
   });
 
-  const quotePanel = createQuotePanel();
+  const cutListPanel = createCutListPanel();
   const tabs: { id: string; label: string; short?: string; panel: HTMLElement; btn?: HTMLButtonElement; hidden?: boolean }[] = [
     { id: "ws-tab-design", label: "Diseño", panel: h("div", { class: "ws-tabpanel" }) },
     { id: "ws-tab-chat", label: `Ajustar con ${brand.assistant.name}`, short: brand.assistant.name, panel: h("div", { class: "ws-tabpanel ws-tabpanel--chat" }, chat.el) },
     { id: "ws-tab-finishes", label: "Acabados", panel: h("div", { class: "ws-tabpanel" }) },
-    { id: "ws-tab-quote", label: "Presupuesto", panel: h("div", { class: "ws-tabpanel" }, quotePanel.el) },
+    { id: "ws-tab-cutlist", label: "Despiece", panel: h("div", { class: "ws-tabpanel" }, cutListPanel.el) },
     // Solo en escritorio y con la edición activa: aquí vive el inspector del mueble.
     { id: "ws-tab-edit", label: "Editar", panel: h("div", { class: "ws-tabpanel ws-tabpanel--edit" }), hidden: true },
   ];
@@ -553,7 +553,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
 
   /**
    * Cambio de acabados, único camino para la pestaña Acabados y la presentación: apila deshacer,
-   * actualiza visor, título y presupuesto, y avisa con `onDesignChange` (que guarda el proyecto).
+   * actualiza visor, título y despiece, y avisa con `onDesignChange` (que guarda el proyecto).
    */
   function changeMaterials(patch: Partial<Materials>, fromPresentation: boolean) {
     if (!design || chatBusy) return;
@@ -570,7 +570,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     }
     viewer?.setMaterials(next);
     renderHeading(design);
-    quotePanel.update(design);
+    cutListPanel.update(design);
     // Desde la presentación la pestaña no tiene el foco: se repinta para que refleje el cambio.
     if (fromPresentation) renderFinishesTab(design);
     updateControls();
@@ -580,7 +580,6 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   /* ---------- Presentación al cliente ---------- */
   const presentation = createPresentation({
     getDesign: () => design,
-    getQuote: () => quotePanel.getSnapshot(),
     getProjectInfo: () => opts.getProjectInfo?.() ?? null,
     cameras: (Object.keys(CAMERAS) as ViewPreset[]).map((id) => ({ id, label: CAMERAS[id].label, icon: CAMERAS[id].icon })),
     getState: () => ({ view: currentView, night: viewer?.isNight ?? true, open: openBtn.getAttribute("aria-pressed") === "true" }),
@@ -631,7 +630,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     progress("Preparando la planta y el logotipo…");
     const capture = await import("../pdf/capture");
     const [logo, plan] = await Promise.all([capture.rasterizeLogo(), capture.rasterizePlan(d, `Planta acotada de tu cocina ${layoutPhrase(d.brief.layout)}`)]);
-    const snap = quotePanel.getSnapshot();
+    const cutList = cutListPanel.getCutList();
     progress("Componiendo el PDF…");
     const { buildProposalPdf } = await import("../pdf/proposal");
     const { blob, fileName } = await buildProposalPdf({
@@ -639,10 +638,8 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       project,
       date: new Date(),
       note: o.note,
-      includeQuote: o.includeQuote,
       includeCutList: o.includeCutList,
-      quote: snap?.quote ?? null,
-      cutList: snap?.cutList ?? null,
+      cutList,
       images: {
         logo,
         cover: shots[0]!,
@@ -745,7 +742,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     renderPlan(d);
     renderDesignTab(d);
     renderFinishesTab(d);
-    quotePanel.update(d);
+    cutListPanel.update(d);
   }
 
   let lastRoomKey = "";
@@ -966,9 +963,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     restoreChat(messages: ChatMessage[]) {
       chat.restore(messages);
     },
-    /** Presupuesto y despiece del diseño mostrado (null si aún no hay diseño). Para el PDF. */
-    getQuoteSnapshot(): QuoteSnapshot | null {
-      return quotePanel.getSnapshot();
+    /** Despiece del diseño mostrado (null si aún no hay diseño). Para el PDF. */
+    getCutList() {
+      return cutListPanel.getCutList();
     },
     focusTitle() {
       title.focus({ preventScroll: true });

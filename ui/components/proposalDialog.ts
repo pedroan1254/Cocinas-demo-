@@ -3,7 +3,6 @@ import { ICONS } from "../icons";
 import "../styles/proposal.css";
 
 export interface ProposalOptions {
-  includeQuote: boolean;
   includeCutList: boolean;
   note: string;
 }
@@ -24,7 +23,6 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
   let busy = false;
   let opener: HTMLElement | null = null;
 
-  const quoteBox = h("input", { type: "checkbox", class: "checkbox", checked: true });
   const cutBox = h("input", { type: "checkbox", class: "checkbox" });
   const note = h("textarea", { id: noteId, class: "input input--textarea", rows: 4, maxlength: NOTE_MAX, "aria-describedby": countId, placeholder: "Por ejemplo: gracias por la visita; esta propuesta incluye las dos opciones de encimera que vimos." });
   const count = h("p", { id: countId, class: "proposal__count" }, `0 de ${NOTE_MAX} caracteres`);
@@ -51,7 +49,6 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
       "fieldset",
       { class: "proposal__group" },
       h("legend", { class: "field__label" }, "Qué incluir además"),
-      h("label", { class: "check proposal__check" }, quoteBox, h("span", {}, "Presupuesto orientativo", h("small", {}, "Total con IVA, horquilla y partidas."))),
       h("label", { class: "check proposal__check" }, cutBox, h("span", {}, "Despiece técnico", h("small", {}, "Tabla de módulos con medidas, para taller o tienda."))),
     ),
     h("div", { class: "field proposal__field" }, h("label", { class: "field__label", for: noteId }, "Nota para el cliente ", h("span", { class: "proposal__optional" }, "(opcional)")), note, count),
@@ -66,7 +63,6 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
     busy = on;
     goBtn.disabled = on;
     cancelBtn.disabled = on;
-    quoteBox.disabled = on;
     cutBox.disabled = on;
     note.disabled = on;
     statusRow.hidden = !on;
@@ -81,7 +77,7 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
     setBusy(true);
     status.textContent = "Preparando el documento…";
     try {
-      await opts.onGenerate({ includeQuote: quoteBox.checked, includeCutList: cutBox.checked, note: note.value.trim() }, (t) => {
+      await opts.onGenerate({ includeCutList: cutBox.checked, note: note.value.trim() }, (t) => {
         status.textContent = t;
       });
       setBusy(false);
@@ -113,7 +109,7 @@ export function createProposalDialog(opts: ProposalDialogOptions) {
       setBusy(false);
       statusRow.hidden = true;
       dialog.showModal();
-      quoteBox.focus();
+      cutBox.focus();
     },
     close() {
       if (!busy) dialog.close();

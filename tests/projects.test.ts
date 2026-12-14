@@ -13,7 +13,7 @@ describe("proyectos de clientes", () => {
   const spies: ReturnType<typeof vi.spyOn>[] = [];
   const design = designFor(linealRequest);
   const client = { name: "Marta Ejemplo Ruiz", phone: "+34 600 111 222", email: "marta@correo-cliente.es", address: "Calle Falsa 123", notes: "Quiere isla.", privacyInformed: true as const };
-  const body = (extra: Record<string, unknown> = {}) => ({ client, design, quoteTotal: 8900, ...extra });
+  const body = (extra: Record<string, unknown> = {}) => ({ client, design, ...extra });
 
   beforeAll(async () => {
     for (const m of ["log", "error"] as const) spies.push(vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void logs.push(a.join(" "))));
@@ -55,7 +55,6 @@ describe("proyectos de clientes", () => {
       body({ client: { ...client, name: "x" } }),
       body({ client: { ...client, phone: "abc" } }),
       body({ status: "otro" }),
-      body({ quoteTotal: -1 }),
     ]) {
       const r = await srv.send("POST", "/api/projects", bad, A);
       expect(r.res.status).toBe(400);
@@ -67,7 +66,8 @@ describe("proyectos de clientes", () => {
 
   it("CRUD completo con título por defecto, proyecto sin diseño y estado", async () => {
     const p = await create(A, { title: "" });
-    expect(p).toMatchObject({ title: "Cocina de Marta Ejemplo Ruiz", status: "borrador", hasDesign: true, quoteTotal: 8900 });
+    expect(p).toMatchObject({ title: "Cocina de Marta Ejemplo Ruiz", status: "borrador", hasDesign: true });
+    expect(p).not.toHaveProperty("quoteTotal");
     expect(p.designSummary).toMatch(/Distribución lineal/);
     expect(p.design.id).toBe(design.id);
     expect(p.privacyInformedAt).toBeTruthy();
@@ -76,9 +76,9 @@ describe("proyectos de clientes", () => {
     expect(got.client).toMatchObject({ name: client.name, email: client.email, notes: "Quiere isla." });
     expect(got.design.id).toBe(design.id);
 
-    const put = await srv.send("PUT", `/api/projects/${p.id}`, body({ title: "Reforma Marta", status: "presentado", design: null, quoteTotal: null, client: { ...client, phone: "" } }), A);
+    const put = await srv.send("PUT", `/api/projects/${p.id}`, body({ title: "Reforma Marta", status: "presentado", design: null, client: { ...client, phone: "" } }), A);
     expect(put.res.status).toBe(200);
-    expect(put.json.project).toMatchObject({ title: "Reforma Marta", status: "presentado", hasDesign: false, design: null, quoteTotal: null, designSummary: "" });
+    expect(put.json.project).toMatchObject({ title: "Reforma Marta", status: "presentado", hasDesign: false, design: null, designSummary: "" });
     expect(put.json.project.client.phone).toBeNull();
 
     const del = await srv.send("DELETE", `/api/projects/${p.id}`, undefined, A);

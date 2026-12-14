@@ -1,4 +1,3 @@
-import { formatEuros } from "../../quote/format";
 import { h, svgIcon } from "../dom";
 import { ICONS } from "../icons";
 import { designHash, workspaceHash } from "../routes";
@@ -98,7 +97,6 @@ export function createProjectsView(root: HTMLElement, opts: ProjectsViewOptions)
       h(
         "div",
         { class: "prow__meta" },
-        h("p", { class: "prow__total" }, p.quoteTotal != null && p.hasDesign ? formatEuros(p.quoteTotal) : "—", p.quoteTotal != null && p.hasDesign ? h("small", {}, "orientativo") : null),
         h("p", { class: "prow__status" }, h("span", { class: `status-dot status-dot--${p.status}`, "aria-hidden": "true" }), h("span", { class: "sr-only" }, "Estado: "), STATUS_LABELS[p.status]),
         h("p", { class: "prow__time" }, `Modificado ${timeAgo(p.updatedAt)}`),
       ),

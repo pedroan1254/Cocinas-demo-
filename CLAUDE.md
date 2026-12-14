@@ -13,7 +13,7 @@
 
 ## Reglas del producto (no negociables)
 
-0. **Herramienta interna, sin web pública.** La usa solo el diseñador de la empresa: prepara la cocina de un cliente y se la enseña en una reunión (modo presentación) y le entrega la propuesta en PDF. No hay landing, ni SEO, ni formularios públicos: la app se abre en el acceso y después en los proyectos.
+0. **Herramienta interna, sin web pública.** La usa solo el diseñador de la empresa: prepara la cocina de un cliente y se la enseña en una reunión (modo presentación) y le entrega la propuesta en PDF. No hay landing, ni SEO, ni formularios públicos: la app se abre en el acceso y después en los proyectos. **La app no calcula precios** (ni presupuestos con importes, ni IVA, ni tarifas por empresa): el precio lo pone la empresa por su cuenta. La gama de presupuesto del asistente solo orienta la elección de acabados.
 1. **Marca blanca total.** En nada que vea el cliente (UI, errores, metadatos, `<title>`, PDF, nombres de archivo, código y comentarios que llegan al navegador, respuestas de Nova) pueden aparecer «Claude», «Anthropic» ni nombres de modelos. El SDK de IA solo vive en `api/`. `npm run build` debe acabar con `[check:brand] ✓`.
 2. El navegador solo habla con endpoints propios: `/api/design`, `/api/refine` y `/api/variants` (IA), y `/api/auth` y `/api/projects`.
 3. El backend nunca reenvía cabeceras, IDs de petición, nombre del modelo ni errores originales de la API: los registra y devuelve mensajes propios en español.
@@ -35,13 +35,13 @@ npm run build      # tipos + build + servidor + control de marca
 
 ## Mapa del código
 
-- `config/`: marca, catálogo de acabados, medidas estándar, ergonomía y precios por defecto (`pricing.ts`, con `resolvePricing` para aplicar los de cada empresa)
-- `schema/`: Zod. Petición (`request.ts`), JSON del diseño (`design.ts`), proyecto (`project.ts`) y precios propios de cada empresa (`pricing.ts`)
-- `quote/`: despiece y presupuesto orientativo (puro; navegador y servidor)
+- `config/`: marca, catálogo de acabados, medidas estándar y ergonomía
+- `schema/`: Zod. Petición (`request.ts`), JSON del diseño (`design.ts`) y proyecto (`project.ts`)
+- `quote/`: despiece de módulos, sin precios (puro; navegador y servidor)
 - `validation/`: geometría, normalización y reglas (se usan en el servidor y en los tests)
 - `api/`: Express, cuotas, sesión y registro. `api/ai/` contiene el prompt (solo servidor), la herramienta, el bucle de corrección y el planificador de demostración
 - `renderer/`: `layout.ts` (puro, testeable) → `builder.ts` / `materials.ts` / `textures.ts` → `viewer.ts` (Three.js)
-- `ui/`: acceso, proyectos y ficha del cliente, asistente por pasos, plano en vivo, progreso, espacio de trabajo 3D, presupuesto y modo presentación. `ui/pdf/`: propuesta en PDF
+- `ui/`: acceso, proyectos y ficha del cliente, asistente por pasos, plano en vivo, progreso, espacio de trabajo 3D, despiece y modo presentación. `ui/pdf/`: propuesta en PDF
 - `tests/`: Vitest
 - `scripts/`: control de marca y utilidades de administración
 

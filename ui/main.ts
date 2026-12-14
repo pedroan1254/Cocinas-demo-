@@ -4,7 +4,7 @@ import "./styles/base.css";
 import "./styles/app.css";
 import "./styles/wizard.css";
 import "./styles/workspace.css";
-import "./styles/quote.css";
+import "./styles/cutlist.css";
 import "./styles/floorplan.css";
 import "./styles/chat.css";
 import "./styles/editor.css";

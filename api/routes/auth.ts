@@ -3,7 +3,7 @@ import { Router } from "express";
 import { log } from "../log";
 import { MESSAGES } from "../messages";
 import { dummyHash, hashPassword, passwordProblem, verifyPassword } from "../security/password";
-import { forJson, ipOf, requireTenant, tenantPricing, tenantQuota, validationError, type Ctx } from "./context";
+import { ipOf, requireTenant, tenantQuota, validationError, type Ctx } from "./context";
 
 const LoginSchema = z.object({ username: z.string().trim().min(1).max(100), password: z.string().min(1).max(200) });
 const PasswordSchema = z.object({ current: z.string().min(1).max(200), next: z.string().max(200) });
@@ -68,7 +68,6 @@ export function authRouter(ctx: Ctx) {
         user: { username: user.username, mustChangePassword: user.mustChangePassword },
         tenant: { name: tenant.name },
         quota: tenantQuota(ctx, tenant),
-        pricing: forJson(tenantPricing(tenant)),
       });
     },
   );

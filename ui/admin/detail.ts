@@ -6,7 +6,6 @@ import { createUsageChart, usageTable, type Metric, type UsageChart } from "./ch
 import { confirmDialog, showPasswordDialog } from "./dialogs";
 import { fmtBudget, fmtInt, fmtUsd, fmtWhen } from "./format";
 import { errorState, loadingRegion, skeleton, statusBadge, type Ctx } from "./kit";
-import { pricingPanel } from "./pricing";
 import { openTenantForm } from "./tenantForm";
 
 export function detailView(root: HTMLElement, ctx: Ctx, id: string) {
@@ -145,7 +144,7 @@ export function detailView(root: HTMLElement, ctx: Ctx, id: string) {
       h("details", { class: "details" }, h("summary", {}, "Ver los datos en tabla"), h("div", { class: "table-wrap table-wrap--scroll", tabindex: 0, role: "region", "aria-label": "Tabla del uso diario" }, usageTable(usage))),
     );
 
-    body.replaceChildren(h("div", { class: "detail-grid" }, dataPanel, aiPanel), projectsPanel, pricingPanel(t.id), usagePanel);
+    body.replaceChildren(h("div", { class: "detail-grid" }, dataPanel, aiPanel), projectsPanel, usagePanel);
   }
 
   async function toggleStatus(t: Tenant) {

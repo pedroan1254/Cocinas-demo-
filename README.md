@@ -1,8 +1,8 @@
 # [MARCA] Cocinas: diseño de cocinas con IA en 3D
 
-Aplicación **interna** de marca blanca para el **diseñador de una empresa de cocinas**. No es una web pública ni un escaparate: el diseñador entra con el usuario de su empresa, crea el proyecto de un cliente, introduce las medidas reales de la cocina y **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación. El resultado se ve en un visor 3D interactivo (girar, abrir puertas y cajones, medir, luz de día, acabados al instante) y se ajusta hablando con Nova o moviendo los muebles a mano. Después, en la **reunión con el cliente**, el diseñador lo enseña en **modo presentación**, cambia acabados delante de él, le muestra el **presupuesto orientativo** y le entrega una **propuesta en PDF**.
+Aplicación **interna** de marca blanca para el **diseñador de una empresa de cocinas**. No es una web pública ni un escaparate: el diseñador entra con el usuario de su empresa, crea el proyecto de un cliente, introduce las medidas reales de la cocina y **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación. El resultado se ve en un visor 3D interactivo (girar, abrir puertas y cajones, medir, luz de día, acabados al instante) y se ajusta hablando con Nova o moviendo los muebles a mano. Después, en la **reunión con el cliente**, el diseñador lo enseña en **modo presentación**, cambia acabados delante de él y le entrega una **propuesta en PDF**. La app no calcula precios: el precio lo pone la empresa por su cuenta.
 
-> Estado: **fases 1, 2 y 3 completas**: editor manual de muebles, varias empresas con panel de administración, proyectos de clientes guardados en el servidor, presupuesto y despiece, modo presentación y PDF para el cliente. Tema visual «Piedra y luz» (ver `DESIGN.md`).
+> Estado: **fases 1, 2 y 3 completas**: editor manual de muebles, varias empresas con panel de administración, proyectos de clientes guardados en el servidor, despiece, modo presentación y PDF para el cliente. Tema visual «Piedra y luz» (ver `DESIGN.md`).
 
 ---
 
@@ -48,7 +48,7 @@ Al compilar, el plugin de [`vite.config.ts`](vite.config.ts) inyecta estos valor
 
 Después de cambiar la marca, revisa que `legal.privacyUrl` apunte a la política de privacidad real de la empresa y ejecuta `npm run build`.
 
-El catálogo de acabados (frentes, encimeras, suelos, azulejos, tiradores y presupuestos) está en [`config/catalog.ts`](config/catalog.ts), las medidas estándar y reglas de ergonomía en [`config/standards.ts`](config/standards.ts) y los **precios del presupuesto** en [`config/pricing.ts`](config/pricing.ts) (valores de ejemplo sin IVA: revísalos con la empresa). Son los valores por defecto: cada empresa puede cambiar los suyos desde el panel `/admin` (ficha de la empresa → «Precios»).
+El catálogo de acabados (frentes, encimeras, suelos, azulejos, tiradores y presupuestos) está en [`config/catalog.ts`](config/catalog.ts), las medidas estándar y reglas de ergonomía en [`config/standards.ts`](config/standards.ts). Los tramos de presupuesto solo orientan a Nova al elegir acabados: la app no calcula precios.
 
 > `config/brand.ts` se incluye en el navegador: **no pongas claves ni secretos en él.**
 
@@ -226,17 +226,17 @@ renderer/    Renderizador propio: layout.ts (JSON → piezas, sin Three.js y tes
   routes/    /api/auth (empresas), /api/projects (proyectos de clientes), /api/admin (panel)
   projects/  Resumen legible del diseño que se guarda con cada proyecto
   security/  Contraseñas (scrypt) y cifrado de claves de IA (AES-256-GCM)
-quote/       Despiece (buildCutList) y presupuesto orientativo (estimateQuote): puro, se usa
-             en el navegador y en el servidor; precios en config/pricing.ts
+quote/       Despiece de módulos (buildCutList), sin precios: puro, se usa en el navegador
+             y en el servidor
 ui/          Interfaz: acceso de diseñadores, proyectos y ficha del cliente, asistente por pasos,
              plano en vivo, progreso, espacio de trabajo 3D, chat con Nova, variantes, planta
-             acotada, presupuesto y modo presentación (routes.ts, projectSync.ts: guardado automático)
+             acotada, despiece y modo presentación (routes.ts, projectSync.ts: guardado automático)
   pdf/       Propuesta en PDF para el cliente (jsPDF, cargado solo al exportar)
   editor/    Editor manual sobre la planta (operaciones puras + validación en el navegador)
   admin/     Panel de administración (admin.html)
   styles/    tokens.css (tokens comunes) y una hoja por zona
 tests/       Vitest: reglas, renderer, editor, API, acceso, admin, empresas, proyectos,
-             presupuesto y PDF
+             despiece, migraciones y PDF
 scripts/     Control de marca del build y utilidades de administración
 ```
 
@@ -277,12 +277,12 @@ scripts/     Control de marca del build y utilidades de administración
 
 **Fase 3 (hecha).** La app pasa a ser una herramienta interna del diseñador, sin web pública:
 - **Proyectos de clientes** en el servidor (`/api/projects`): lista con buscador (sin distinguir tildes), ficha del cliente con confirmación de privacidad, estados (borrador, presentado, aceptado, descartado), duplicar y borrar, y guardado automático del diseño.
-- **Presupuesto orientativo** por partidas con IVA y horquilla, comparado con el presupuesto indicado por el cliente, y **despiece** de módulos (pestaña «Presupuesto»; precios en `config/pricing.ts`).
-- **Modo presentación** para la reunión: visor a pantalla completa sin la interfaz técnica, vistas, día y noche, acabados en vivo, planta y presupuesto.
-- **Propuesta en PDF** para el cliente (portada, vistas 3D, planta, acabados, presupuesto y despiece opcional, con el aviso de IA en cada página) y exportación del diseño en **JSON**.
+- **Despiece** de módulos con medidas (pestaña «Despiece»).
+- **Modo presentación** para la reunión: visor a pantalla completa sin la interfaz técnica, vistas, día y noche, acabados en vivo y planta.
+- **Propuesta en PDF** para el cliente (portada, vistas 3D, planta, acabados y despiece opcional, con el aviso de IA en cada página) y exportación del diseño en **JSON**.
 
 **Fase 4 (en curso).**
-- **Precios por empresa:** en el panel `/admin`, ficha de la empresa → «Precios», se cambian solo los valores que la empresa quiere distintos (IVA, montaje, transporte, frentes, encimeras, electrodomésticos, iluminación…). El resto sale de `config/pricing.ts`. La empresa recibe sus precios en `/api/auth/me`, y los usan el presupuesto, la presentación, el PDF y el total guardado del proyecto.
+- **Sin precios:** se elimina el presupuesto con importes (cálculo, pestaña, presentación, PDF y total de la lista de proyectos). La app no calcula precios; los pone la empresa por su cuenta. La migración 4 borra las columnas `projects.quote_total` y `tenants.pricing_json`.
 - **Modo demostración:** el planificador busca otras posiciones para el fregadero, la placa y el frigorífico cuando la colocación normal no cumple el triángulo de trabajo.
 
 **Siguiente (ideas).** Varios usuarios (diseñadores) por empresa, y enviar la propuesta al cliente desde la app.

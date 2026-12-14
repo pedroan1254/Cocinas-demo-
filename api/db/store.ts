@@ -25,8 +25,6 @@ export interface TenantRow {
   limitVariantsDay: number;
   monthlyBudgetUsd: number | null;
   notes: string;
-  /** Override parcial de precios (JSON) o null = valores por defecto. */
-  pricingJson: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -105,7 +103,6 @@ export interface ProjectRow {
   privacyInformedAt: number;
   designSummary: string;
   hasDesign: boolean;
-  quoteTotal: number | null;
   status: ProjectStatus;
   createdAt: number;
   updatedAt: number;
@@ -121,7 +118,6 @@ export interface ProjectInput {
   clientNotes: string | null;
   designJson: string | null;
   designSummary: string;
-  quoteTotal: number | null;
   status: ProjectStatus;
 }
 
@@ -148,7 +144,6 @@ const mapTenant = (r: Rec): TenantRow => ({
   limitVariantsDay: r.limit_variants_day,
   monthlyBudgetUsd: r.monthly_budget_usd,
   notes: r.notes,
-  pricingJson: r.pricing_json ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -182,7 +177,6 @@ const mapProject = (r: Rec): ProjectRow => ({
   privacyInformedAt: r.privacy_informed_at,
   designSummary: r.design_summary,
   hasDesign: r.has_design === 1,
-  quoteTotal: r.quote_total,
   status: r.status,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -195,7 +189,7 @@ export function foldText(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-const PROJECT_LIGHT = "id, tenant_id, title, client_name, client_phone, client_email, client_address, client_notes, privacy_informed_at, design_summary, design_json IS NOT NULL AS has_design, quote_total, status, created_at, updated_at";
+const PROJECT_LIGHT = "id, tenant_id, title, client_name, client_phone, client_email, client_address, client_notes, privacy_informed_at, design_summary, design_json IS NOT NULL AS has_design, status, created_at, updated_at";
 
 const PATCH_COLUMNS: Record<keyof TenantPatch, string> = {
   name: "name",
@@ -289,9 +283,6 @@ export class Store {
     if (!entries.length) return;
     const sets = entries.map(([k]) => `${PATCH_COLUMNS[k]} = ?`).join(", ");
     this.db.prepare(`UPDATE tenants SET ${sets}, updated_at = ? WHERE id = ?`).run(...(entries.map(([, v]) => v) as any[]), this.now(), id);
-  }
-  setPricingJson(id: string, json: string | null) {
-    this.db.prepare("UPDATE tenants SET pricing_json = ?, updated_at = ? WHERE id = ?").run(json, this.now(), id);
   }
   setTenantStatus(id: string, status: TenantStatus) {
     this.db.prepare("UPDATE tenants SET status = ?, updated_at = ? WHERE id = ?").run(status, this.now(), id);
@@ -409,10 +400,10 @@ export class Store {
     this.db
       .prepare(
         `INSERT INTO projects (id, tenant_id, title, client_name, client_phone, client_email, client_address, client_notes, privacy_informed_at,
-          design_json, design_summary, quote_total, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          design_json, design_summary, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, tenantId, p.title, p.clientName, p.clientPhone, p.clientEmail, p.clientAddress, p.clientNotes, now, p.designJson, p.designSummary, p.quoteTotal, p.status, now, now);
+      .run(id, tenantId, p.title, p.clientName, p.clientPhone, p.clientEmail, p.clientAddress, p.clientNotes, now, p.designJson, p.designSummary, p.status, now, now);
     return this.getProject(tenantId, id)!;
   }
   /** Detalle con el diseño. Devuelve null si no existe o es de otra empresa. */
@@ -425,9 +416,9 @@ export class Store {
     const res = this.db
       .prepare(
         `UPDATE projects SET title = ?, client_name = ?, client_phone = ?, client_email = ?, client_address = ?, client_notes = ?,
-          design_json = ?, design_summary = ?, quote_total = ?, status = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`,
+          design_json = ?, design_summary = ?, status = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`,
       )
-      .run(p.title, p.clientName, p.clientPhone, p.clientEmail, p.clientAddress, p.clientNotes, p.designJson, p.designSummary, p.quoteTotal, p.status, this.now(), id, tenantId);
+      .run(p.title, p.clientName, p.clientPhone, p.clientEmail, p.clientAddress, p.clientNotes, p.designJson, p.designSummary, p.status, this.now(), id, tenantId);
     return res.changes ? this.getProject(tenantId, id) : null;
   }
   /** Lista ligera (sin diseño), más recientes primero; `q` filtra por nombre del cliente o título. */

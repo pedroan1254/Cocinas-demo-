@@ -1,4 +1,25 @@
-/** Tipos del presupuesto y del despiece. Sin dependencias: se usan en navegador y servidor. */
+/** Tipos del despiece. Sin dependencias: se usan en navegador y servidor. */
+
+/** Identificadores de electrodoméstico del despiece (variantes de `AppliancesSchema`). */
+export const APPLIANCE_KEYS = [
+  "fridge-integrated",
+  "fridge-freestanding",
+  "oven-under",
+  "oven-column",
+  "hob-induction",
+  "hob-gas",
+  "hood",
+  "hood-island",
+  "dishwasher",
+  "microwave-column",
+  "microwave-upper",
+  "sink-single",
+  "sink-double",
+] as const;
+export type ApplianceKey = (typeof APPLIANCE_KEYS)[number];
+
+/** Tipos de hueco de encimera. */
+export type CutoutKey = "sink-single" | "sink-double" | "hob-induction" | "hob-gas";
 
 export type CutListCategory = "bajo" | "alto" | "columna" | "isla";
 
@@ -14,9 +35,9 @@ export interface CutListItem {
   doors: number;
   drawers: number;
   appliance: string | null; // nombre legible del electrodoméstico, si lo hay
-  /** Identificador interno del tipo de módulo (para valorar). */
+  /** Identificador interno del tipo de módulo. */
   type?: string;
-  /** Claves de electrodoméstico (para valorar). */
+  /** Claves de electrodoméstico. */
   applianceKeys?: string[];
 }
 
@@ -25,7 +46,7 @@ export interface CountertopPiece {
   length: number;
   depth: number;
   cutouts: string[];
-  /** Claves de hueco (para valorar). */
+  /** Claves de hueco. */
   cutoutKeys?: string[];
 }
 
@@ -47,23 +68,4 @@ export interface CutList {
   frontPieces?: number;
   /** Longitud de perfil gola en cm (0 si la puerta no es gola). */
   golaLength?: number;
-}
-
-export interface QuoteLine {
-  id: string;
-  label: string;
-  detail: string;
-  amount: number; // € sin IVA, redondeado a euros
-}
-
-export interface Quote {
-  lines: QuoteLine[];
-  subtotal: number;
-  vatRate: number;
-  vat: number;
-  total: number;
-  rangeMin: number;
-  rangeMax: number; // total con IVA ± horquilla, redondeado a 10 €
-  currency: "EUR";
-  budgetFit: "below" | "within" | "above" | null; // comparación con design.brief.budget
 }

@@ -100,4 +100,13 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
     // Override parcial de precios por empresa (JSON). NULL = valores por defecto.
     sql: `ALTER TABLE tenants ADD COLUMN pricing_json TEXT;`,
   },
+  {
+    version: 4,
+    // La app ya no calcula precios: fuera el override de precios por empresa y el total de cada proyecto.
+    // Ningún índice ni vista usa estas columnas, así que DROP COLUMN es seguro y conserva los proyectos.
+    sql: `
+      ALTER TABLE tenants DROP COLUMN pricing_json;
+      ALTER TABLE projects DROP COLUMN quote_total;
+    `,
+  },
 ];

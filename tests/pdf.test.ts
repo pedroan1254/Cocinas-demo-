@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCutList, estimateQuote } from "../quote";
+import { buildCutList } from "../quote";
 import { brand } from "../config/brand";
 import { buildProposalPdf } from "../ui/pdf/proposal";
 import {
@@ -13,8 +13,6 @@ import {
   paginate,
   pdfText,
   proposalFileName,
-  quoteRows,
-  quoteSums,
   slugify,
   type ProjectInfo,
 } from "../ui/pdf/model";
@@ -23,7 +21,6 @@ import { designFor } from "./helpers";
 
 const design = designFor(Object.values(sampleRequests)[0]!);
 const cut = buildCutList(design);
-const quote = estimateQuote(design, cut);
 const project: ProjectInfo = { title: "Cocina de Año Nuevo", client: { name: "María José Peña Núñez", phone: null, email: null, address: null } };
 const date = new Date(2026, 11, 4);
 
@@ -50,10 +47,10 @@ describe("PDF: nombres de archivo y textos", () => {
     expect(formatDateEs(date)).toBe("4 de diciembre de 2026");
   });
 
-  it("pdfText normaliza espacios especiales y conserva tildes, ñ, ¿, ¡ y €", () => {
-    expect(pdfText("12.345\u00a0€")).toBe("12.345 €");
+  it("pdfText normaliza espacios especiales y conserva tildes, ñ, ¿ y ¡", () => {
+    expect(pdfText("62,5\u00a0cm")).toBe("62,5 cm");
     expect(pdfText("a\u202fb")).toBe("a b");
-    expect(pdfText("á é í ó ú ñ ¿ ¡ €")).toBe("á é í ó ú ñ ¿ ¡ €");
+    expect(pdfText("á é í ó ú ñ ¿ ¡")).toBe("á é í ó ú ñ ¿ ¡");
   });
 
   it("clampText recorta con puntos suspensivos", () => {
@@ -68,15 +65,6 @@ describe("PDF: tablas", () => {
     expect(rows).toHaveLength(cut.items.length);
     for (const r of rows) expect(r).toHaveLength(7);
     expect(rows[0]![0]).toBe(cut.items[0]!.ref);
-  });
-
-  it("las partidas del presupuesto coinciden con el Quote y las sumas cuadran", () => {
-    const rows = quoteRows(quote);
-    expect(rows).toHaveLength(quote.lines.length);
-    const sums = quoteSums(quote);
-    expect(sums.total).toContain("€");
-    expect(sums.vatLabel).toMatch(/^IVA \(\d+ %\)$/);
-    expect(sums.range).toMatch(/^Entre .+ y .+$/);
   });
 
   it("acabados: seis filas, las de color con muestra", () => {
@@ -120,9 +108,7 @@ describe("PDF: composición completa", () => {
       project,
       date,
       note: "Gracias por la visita. ".repeat(20),
-      includeQuote: true,
       includeCutList: true,
-      quote,
       cutList: cut,
       images: { logo: img, cover: PNG, views: [{ label: "Vista frontal", dataUrl: PNG }, { label: "Vista cenital", dataUrl: PNG }], plan: img },
     });
@@ -132,14 +118,14 @@ describe("PDF: composición completa", () => {
     expect(text.startsWith("%PDF")).toBe(true);
     expect(text).not.toMatch(/jspdf/i);
     expect(text).not.toMatch(/claude|anthropic/i);
-    expect((text.match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(5);
+    expect((text.match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(4);
   });
 
-  it("sin presupuesto ni despiece genera menos páginas", async () => {
+  it("sin despiece genera menos páginas", async () => {
     const img = { dataUrl: PNG, width: 1600, height: 1000 };
-    const base = { design, project: null, date, note: "", quote, cutList: cut, images: { logo: null, cover: PNG, views: [{ label: "Vista frontal", dataUrl: PNG }], plan: img } };
-    const full = await buildProposalPdf({ ...base, includeQuote: true, includeCutList: true });
-    const slim = await buildProposalPdf({ ...base, includeQuote: false, includeCutList: false });
+    const base = { design, project: null, date, note: "", cutList: cut, images: { logo: null, cover: PNG, views: [{ label: "Vista frontal", dataUrl: PNG }], plan: img } };
+    const full = await buildProposalPdf({ ...base, includeCutList: true });
+    const slim = await buildProposalPdf({ ...base, includeCutList: false });
     expect(slim.blob.size).toBeLessThan(full.blob.size);
   });
 });

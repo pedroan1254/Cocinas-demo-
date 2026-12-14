@@ -65,7 +65,7 @@ npm test           # debe decir: Tests 270 passed (o más)
 npm run build      # debe terminar con: [check:brand] ✓ ... sin referencias al proveedor
 ```
 
-Prueba en el navegador: entra en `/admin` con el admin, crea una empresa y apunta su contraseña. Abre la app (se abre en la pantalla de acceso), entra con la empresa (te pedirá una contraseña nueva), pulsa **Nuevo proyecto**, rellena la ficha del cliente, completa los 4 pasos y pulsa **Diseñar con Nova**. Prueba las cámaras, Luz de día, Medir, Abrir todo, Editar muebles, Ajustar con Nova, Variantes, las pestañas Acabados y Presupuesto, **Presentar** (modo reunión) y Exportar (PDF para el cliente, JSON, imagen y plano). Vuelve a **Proyectos** y comprueba que el proyecto aparece con su total.
+Prueba en el navegador: entra en `/admin` con el admin, crea una empresa y apunta su contraseña. Abre la app (se abre en la pantalla de acceso), entra con la empresa (te pedirá una contraseña nueva), pulsa **Nuevo proyecto**, rellena la ficha del cliente, completa los 4 pasos y pulsa **Diseñar con Nova**. Prueba las cámaras, Luz de día, Medir, Abrir todo, Editar muebles, Ajustar con Nova, Variantes, las pestañas Acabados y Despiece, **Presentar** (modo reunión) y Exportar (PDF para el cliente, JSON, imagen y plano). Vuelve a **Proyectos** y comprueba que el proyecto aparece en la lista.
 
 ---
 
@@ -108,9 +108,9 @@ El repositorio ya trae la configuración:
 
 **Orientación:** herramienta interna para el diseñador de la empresa. No hay web pública ni landing: la app se abre en el acceso y, después, en los proyectos. El diseñador prepara la cocina y se la enseña al cliente en una reunión.
 
-**Fase 3 terminada:** proyectos de clientes en el servidor (`/api/projects`, ficha con confirmación de privacidad, estados, buscador, duplicar, guardado automático), presupuesto orientativo y despiece (`quote/`, precios en `config/pricing.ts`, pestaña «Presupuesto»), modo presentación para la reunión, propuesta en PDF (`ui/pdf/`, jsPDF cargado bajo demanda) y exportación JSON. El admin solo ve recuentos de proyectos, nunca datos de clientes.
+**Fase 3 terminada:** proyectos de clientes en el servidor (`/api/projects`, ficha con confirmación de privacidad, estados, buscador, duplicar, guardado automático), despiece (`quote/`, pestaña «Despiece»), modo presentación para la reunión, propuesta en PDF (`ui/pdf/`, jsPDF cargado bajo demanda) y exportación JSON. El admin solo ve recuentos de proyectos, nunca datos de clientes.
 
-**Fase 4 (en curso, rama `fase-4`):** precios por empresa editables en `/admin` (ficha de la empresa → «Precios»; se guardan solo los valores cambiados en `tenants.pricing_json`, migración 3, y el resto sale de `config/pricing.ts`). El planificador de demostración hace una búsqueda ampliada para cumplir el triángulo de trabajo. 373 tests.
+**Fase 4 (en curso, rama `fase-4`):** la app **no calcula precios** (decisión del cliente: el precio lo pone la empresa por su cuenta). Se ha eliminado el presupuesto con importes de la pestaña (ahora «Despiece»), la presentación, el PDF y la lista de proyectos, y también los precios por empresa del admin; la migración 4 borra `projects.quote_total` y `tenants.pricing_json`. El planificador de demostración hace una búsqueda ampliada para cumplir el triángulo de trabajo. No vuelvas a añadir funciones de precios.
 
 **Tema «Piedra y luz»:** showroom oscuro con piedra veteada y acento ámbar LED en la app y el panel. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
 
@@ -131,7 +131,6 @@ El repositorio ya trae la configuración:
 **Antes de publicar:**
 
 - [ ] Marca real en `config/brand.ts` (nombre, logo, colores, datos fiscales y de contacto, que salen en el PDF).
-- [ ] Precios reales revisados con la empresa: los comunes en `config/pricing.ts` y los propios de cada empresa en `/admin` → «Precios». Los muebles (fijo y €/cm) y los huecos de encimera aún no se editan en el panel.
 - [ ] Política de privacidad real en `brand.legal.privacyUrl` (se enlaza en la ficha del cliente).
 - [ ] Dominio con HTTPS y `.env` de producción (consulta el apartado «Desplegar» del README).
 
@@ -141,8 +140,7 @@ El repositorio ya trae la configuración:
 
 ### Ideas para después de la fase 3
 
-1. ~~**Precios por empresa**~~ (hecho en la fase 4). Queda poder editar también los precios de los muebles y de los huecos de encimera.
-2. **Varios diseñadores por empresa**, cada uno con su usuario, y proyectos compartidos dentro de la empresa.
+1. **Varios diseñadores por empresa**, cada uno con su usuario, y proyectos compartidos dentro de la empresa.
 3. **Enviar la propuesta** al cliente desde la app (correo con el PDF adjunto) y registro de cuándo se presentó.
 
 ---

@@ -4,9 +4,8 @@
  * dinámico, así que no forma parte del paquete inicial.
  */
 import { brand } from "../../config/brand";
-import { getPricing } from "../pricingContext";
 import type { KitchenDesign } from "../../schema/design";
-import type { CutList, Quote } from "../../quote";
+import type { CutList } from "../../quote";
 import { layoutPhrase } from "../components/labels";
 import type { RasterImage } from "./capture";
 import {
@@ -20,8 +19,6 @@ import {
   paginate,
   pdfText,
   proposalFileName,
-  quoteRows,
-  quoteSums,
   type ProjectInfo,
 } from "./model";
 
@@ -39,9 +36,7 @@ export interface ProposalInput {
   project: ProjectInfo | null;
   date: Date;
   note: string;
-  includeQuote: boolean;
   includeCutList: boolean;
-  quote: Quote | null;
   cutList: CutList | null;
   images: ProposalImages;
   onProgress?: (text: string) => void;
@@ -303,73 +298,7 @@ export async function buildProposalPdf(input: ProposalInput): Promise<{ blob: Bl
     y += 12.5;
   }
 
-  /* ---------- 5. Presupuesto ---------- */
-  if (input.includeQuote && input.quote) {
-    input.onProgress?.("Añadiendo el presupuesto…");
-    const q = input.quote;
-    const sums = quoteSums(q);
-    newPage();
-    heading("Presupuesto orientativo");
-    font("normal", 9.5, MUTED);
-    text("Total con IVA incluido", M, y + 1);
-    font("bold", 30, INK);
-    text(sums.total, M, y + 12);
-    font("normal", 9.5, MUTED);
-    text(`${sums.vatLabel} incluido`, M, y + 18.5);
-    font("normal", 11, INK);
-    text(sums.range, M, y + 25);
-    y += 33;
-    rule(y);
-    y += 3;
-
-    font("bold", 8, MUTED);
-    doc.setCharSpace(0.6);
-    text("QUÉ INCLUYE", M, y + 4);
-    doc.setCharSpace(0);
-    y += 8;
-    const rows = quoteRows(q);
-    if (!rows.length) {
-      font("normal", 10, MUTED);
-      text("Todavía no hay muebles que valorar.", M, y + 4);
-      y += 9;
-    }
-    for (const r of rows) {
-      font("normal", 8.5, MUTED);
-      const detail = r.detail ? wrap(r.detail, CW - 42) : [];
-      const h = 6.5 + detail.length * 4.1 + 2.5;
-      ensure(h);
-      font("bold", 10.5, INK);
-      text(fit(r.label, CW - 42), M, y + 4.5);
-      text(r.amount, M + CW, y + 4.5, { align: "right" });
-      font("normal", 8.5, MUTED);
-      detail.forEach((l, i) => text(l, M, y + 9 + i * 4.1));
-      y += h;
-      rule(y - 1.2);
-    }
-
-    ensure(34);
-    y += 3;
-    const sumRow = (label: string, value: string, strong = false) => {
-      font(strong ? "bold" : "normal", strong ? 13 : 10, strong ? INK : MUTED);
-      text(label, M + CW - 70, y + 4.5);
-      text(value, M + CW, y + 4.5, { align: "right" });
-      y += strong ? 9 : 6.5;
-    };
-    sumRow("Subtotal sin IVA", sums.subtotal);
-    sumRow(sums.vatLabel, sums.vat);
-    rule(y - 1, INK, M + CW - 70, M + CW, 0.4);
-    y += 2;
-    sumRow("Total con IVA", sums.total, true);
-    y += 6;
-    ensure(22);
-    font("normal", 8.5, MUTED);
-    for (const l of wrap(`Presupuesto orientativo, sin valor contractual. Precios con IVA (${Math.round(getPricing().vatRate * 100)} %), sujetos a medición y revisión en tienda.`, CW)) {
-      text(l, M, y);
-      y += 4.2;
-    }
-  }
-
-  /* ---------- 6. Despiece ---------- */
+  /* ---------- 5. Despiece ---------- */
   if (input.includeCutList && input.cutList) {
     input.onProgress?.("Añadiendo el despiece…");
     const cut = input.cutList;

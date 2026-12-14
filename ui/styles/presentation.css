@@ -380,94 +380,6 @@
   font-size: 0.92rem;
 }
 
-/* Presupuesto: legible desde lejos */
-.pres-quote {
-  display: grid;
-  gap: 26px;
-}
-.pres-quote__hero {
-  text-align: center;
-}
-.pres-quote__total {
-  font-family: var(--font-display);
-  font-size: clamp(3rem, 2rem + 5vw, 6rem);
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums lining-nums;
-  color: var(--c-accent);
-}
-.pres-quote__vat {
-  margin-top: 6px;
-  font-size: clamp(1rem, 0.9rem + 0.5vw, 1.35rem);
-  color: var(--c-ink-soft);
-}
-.pres-quote__range {
-  margin-top: 4px;
-  font-size: clamp(1.05rem, 0.9rem + 0.7vw, 1.6rem);
-}
-.pres-quote__lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0 40px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-}
-.pres-quote__line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 18px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--c-line);
-}
-.pres-quote__text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.pres-quote__label {
-  font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.4rem);
-  font-weight: 550;
-}
-.pres-quote__detail {
-  font-size: 0.95rem;
-  color: var(--c-ink-muted);
-}
-.pres-quote__amount {
-  font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.4rem);
-  font-variant-numeric: tabular-nums lining-nums;
-  white-space: nowrap;
-}
-.pres-quote__sums {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 24px;
-  justify-self: end;
-  min-width: min(100%, 380px);
-  font-size: clamp(1rem, 0.9rem + 0.5vw, 1.35rem);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-.pres-quote__sums dt {
-  color: var(--c-ink-muted);
-}
-.pres-quote__sums dd {
-  margin: 0;
-  text-align: right;
-}
-.pres-quote__sums .is-total {
-  color: var(--c-ink);
-  font-weight: 650;
-  padding-top: 8px;
-  border-top: 1px solid var(--c-line-strong);
-}
-.pres-quote__foot {
-  color: var(--c-ink-muted);
-  font-size: 0.92rem;
-  text-align: center;
-}
-
 /* ---------- Pantallas estrechas y móvil en horizontal ---------- */
 @media (max-width: 820px) {
   .pres-btn__label:not(.pres-btn__label--keep) {
@@ -487,6 +399,14 @@
   }
   .pres-id__sub {
     display: none;
+  }
+  /* El aviso de IA ocupa dos líneas: la barra y la hoja suben para dejarle aire. */
+  .pres-bar {
+    bottom: max(64px, calc(env(safe-area-inset-bottom) + 54px));
+  }
+  .pres-sheet {
+    bottom: calc(max(64px, env(safe-area-inset-bottom) + 54px) + 66px);
+    max-height: calc(100% - 230px);
   }
 }
 @media (max-height: 520px) {
@@ -514,12 +434,6 @@
   }
   .pres-notice {
     bottom: 6px;
-  }
-  .pres-quote {
-    gap: 16px;
-  }
-  .pres-quote__total {
-    font-size: 2.4rem;
   }
 }
 
