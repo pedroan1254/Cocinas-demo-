@@ -11,10 +11,14 @@ import { createChat, type ChatMessage } from "./chat";
 import { segmented, setRadioValue, swatchGroup } from "./fields";
 import { floorPlanElement, floorPlanLegend, floorPlanSvg } from "./floorPlan";
 import { createHistory } from "./history";
+import { createQuotePanel, type QuoteSnapshot } from "./quotePanel";
 import { layoutName, layoutPhrase } from "./labels";
 import { designStats } from "./stats";
 import { toast } from "./toast";
+import { createPresentation } from "./presentation";
+import { createProposalDialog, type ProposalOptions } from "./proposalDialog";
 import { createVariantsDialog } from "./variants";
+import { designFileName, type ProjectInfo } from "../pdf/model";
 import type { KitchenViewer, ViewPreset } from "../../renderer/viewer";
 
 const MODULE_NAMES: Record<BaseModule["type"], string> = {
@@ -46,6 +50,8 @@ export interface WorkspaceOptions {
   onChatChange: (messages: ChatMessage[]) => void;
   onQuotaChange: (q: QuotaInfo) => void;
   announce: (msg: string) => void;
+  /** Título y datos del cliente del proyecto abierto (null o ausente: «Tu cocina» y sin cliente). */
+  getProjectInfo?: () => ProjectInfo | null;
 }
 
 export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
@@ -58,6 +64,8 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   /** Contador de cambios del diseño: permite saber si un «Deshacer» del chat sigue vigente. */
   let rev = 0;
   let chatBusy = false;
+  let viewerOk = false;
+  let currentView: ViewPreset = "perspective";
   const history = createHistory<KitchenDesign>(10);
 
   /* ---------- Cabecera ---------- */
@@ -71,9 +79,15 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     h("button", { type: "button", class: cls, onclick }, svgIcon(icon), h("span", { class: "ws-bar__label" }, label));
   const undoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Deshacer", title: "Deshacer (Ctrl+Z)", disabled: true, onclick: () => undo() }, svgIcon(ICONS.undo), h("span", { class: "ws-bar__label" }, "Deshacer"));
   const redoBtn = h("button", { type: "button", class: "btn btn--ghost btn--sm ws-bar__hist", "aria-label": "Rehacer", title: "Rehacer (Ctrl+Mayús+Z)", disabled: true, onclick: () => redo() }, svgIcon(ICONS.redo), h("span", { class: "ws-bar__label" }, "Rehacer"));
+  const presentBtn = h(
+    "button",
+    { type: "button", class: "btn btn--primary btn--sm ws-bar__present", title: "Presentar la cocina al cliente a pantalla completa", disabled: true, onclick: () => openPresentation() },
+    svgIcon(ICONS.present),
+    h("span", { class: "ws-bar__label" }, "Presentar"),
+  );
   const variantsBtn = h(
     "button",
-    { type: "button", class: "btn btn--primary btn--sm", "aria-label": "Ver 3 variantes", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
+    { type: "button", class: "btn btn--soft btn--sm", "aria-label": "Ver 3 variantes", onclick: () => void variantsDialog.open(quota?.variants ?? null) },
     svgIcon(ICONS.layers),
     h("span", { class: "ws-bar__label ws-bar__long" }, "Ver 3 variantes"),
     h("span", { class: "ws-bar__label ws-bar__short" }, "Variantes"),
@@ -84,6 +98,8 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     { id: "png", label: "Imagen de la vista 3D (PNG)", icon: ICONS.download, run: () => downloadPng() },
     { id: "svg", label: "Plano acotado (SVG)", icon: ICONS.plan, run: () => downloadSvg() },
     { id: "print", label: "Imprimir plano", icon: ICONS.printer, run: () => printPlan() },
+    { id: "proposal", label: "Propuesta para el cliente (PDF)", icon: ICONS.file, run: () => proposalDialog.open() },
+    { id: "json", label: "Diseño (JSON)", icon: ICONS.braces, run: () => downloadJson() },
   ]);
   const bar = h(
     "div",
@@ -95,6 +111,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       { class: "ws-bar__actions" },
       h("div", { class: "ws-bar__notes" }, quotaEl, variantsNote),
       h("div", { class: "ws-bar__group", role: "group", "aria-label": "Deshacer y rehacer" }, undoBtn, redoBtn),
+      presentBtn,
       variantsBtn,
       regenBtn,
       exportMenu.el,
@@ -218,10 +235,12 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     announce: opts.announce,
   });
 
-  const tabs: { id: string; label: string; panel: HTMLElement; btn?: HTMLButtonElement; hidden?: boolean }[] = [
+  const quotePanel = createQuotePanel();
+  const tabs: { id: string; label: string; short?: string; panel: HTMLElement; btn?: HTMLButtonElement; hidden?: boolean }[] = [
     { id: "ws-tab-design", label: "Diseño", panel: h("div", { class: "ws-tabpanel" }) },
-    { id: "ws-tab-chat", label: `Ajustar con ${brand.assistant.name}`, panel: h("div", { class: "ws-tabpanel ws-tabpanel--chat" }, chat.el) },
+    { id: "ws-tab-chat", label: `Ajustar con ${brand.assistant.name}`, short: brand.assistant.name, panel: h("div", { class: "ws-tabpanel ws-tabpanel--chat" }, chat.el) },
     { id: "ws-tab-finishes", label: "Acabados", panel: h("div", { class: "ws-tabpanel" }) },
+    { id: "ws-tab-quote", label: "Presupuesto", panel: h("div", { class: "ws-tabpanel" }, quotePanel.el) },
     // Solo en escritorio y con la edición activa: aquí vive el inspector del mueble.
     { id: "ws-tab-edit", label: "Editar", panel: h("div", { class: "ws-tabpanel ws-tabpanel--edit" }), hidden: true },
   ];
@@ -229,8 +248,9 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   tabs.forEach((t, i) => {
     t.btn = h(
       "button",
-      { type: "button", role: "tab", id: t.id, class: "ws-tab", "aria-controls": `${t.id}-panel`, "aria-selected": i === 0 ? "true" : "false", tabindex: i === 0 ? 0 : -1, onclick: () => selectTab(i) },
-      t.label,
+      { type: "button", role: "tab", id: t.id, class: "ws-tab", "aria-label": t.label, title: t.label, "aria-controls": `${t.id}-panel`, "aria-selected": i === 0 ? "true" : "false", tabindex: i === 0 ? 0 : -1, onclick: () => selectTab(i) },
+      t.short ? h("span", { class: "ws-tab__long", "aria-hidden": "true" }, t.label) : t.label,
+      ...(t.short ? [h("span", { class: "ws-tab__short", "aria-hidden": "true" }, t.short)] : []),
     );
     t.btn.addEventListener("keydown", (e) => {
       const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
@@ -240,7 +260,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       const at = vis.indexOf(i);
       const j = e.key === "Home" ? vis[0]! : e.key === "End" ? vis[vis.length - 1]! : vis[(at + (e.key === "ArrowRight" ? 1 : -1) + vis.length) % vis.length]!;
       selectTab(j);
-      tabs[j]!.btn!.focus();
+      tabs[j]!.btn!.focus({ preventScroll: true });
     });
     t.panel.id = `${t.id}-panel`;
     t.panel.setAttribute("role", "tabpanel");
@@ -251,12 +271,32 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     t.btn.hidden = Boolean(t.hidden);
     tablist.append(t.btn);
   });
+  /** Marca en la tira los lados donde queda contenido por ver (el CSS difumina ese borde). */
+  function paintTabsEdges() {
+    const max = tablist.scrollWidth - tablist.clientWidth;
+    tablist.classList.toggle("has-more-start", tablist.scrollLeft > 2);
+    tablist.classList.toggle("has-more-end", max - tablist.scrollLeft > 2);
+  }
+  tablist.addEventListener("scroll", paintTabsEdges, { passive: true });
+  if ("ResizeObserver" in window) new ResizeObserver(paintTabsEdges).observe(tablist);
   function selectTab(i: number) {
     tabs.forEach((t, k) => {
       t.btn!.setAttribute("aria-selected", String(k === i));
       t.btn!.tabIndex = k === i ? 0 : -1;
       t.panel.hidden = k !== i;
     });
+    // Lleva la pestaña activa a la vista dentro de la tira, sin mover la página.
+    const btn = tabs[i]!.btn!;
+    if (!btn.hidden) {
+      // Solo se mueve la tira (no la página): se calcula el desplazamiento a mano.
+      const left = btn.offsetLeft - 36;
+      const right = btn.offsetLeft + btn.offsetWidth + 36 - tablist.clientWidth;
+      if (tablist.scrollLeft > left) tablist.scrollLeft = Math.max(0, left);
+      else if (tablist.scrollLeft < right) tablist.scrollLeft = right;
+    }
+    paintTabsEdges();
+    const pnl = tablist.closest<HTMLElement>(".ws-panel");
+    if (pnl) pnl.scrollLeft = 0;
     if (i === 1) chat.scrollToEnd();
   }
   const editTabIndex = tabs.findIndex((t) => t.id === "ws-tab-edit");
@@ -272,7 +312,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     else if (showTab) selectTab(editTabIndex);
   }
   wideMQ.addEventListener("change", () => placeInspector());
-  const panel = h("aside", { class: "ws-panel", "aria-label": "Detalles del diseño" }, tablist, ...tabs.map((t) => t.panel));
+  const panel = h("aside", { class: "ws-panel", "aria-label": "Detalles del diseño" }, h("div", { class: "ws-tabs-wrap" }, tablist), ...tabs.map((t) => t.panel));
 
   root.replaceChildren(
     h("div", { class: "ws-inner" }, bar, h("div", { class: "ws-main" }, stage, panel), h("p", { class: "ai-notice ai-notice--ws" }, h("span", { "aria-hidden": "true" }, "✦ "), brand.legal.aiNotice)),
@@ -406,20 +446,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   let finishesNote: HTMLElement;
   function renderFinishesTab(d: KitchenDesign) {
     const m = d.materials;
-    const update = (patch: Partial<Materials>) => {
-      if (!design || chatBusy) return;
-      const next = { ...design.materials, ...patch };
-      if (next.doorStyle === "gola") next.handle = "sin-tirador";
-      else if (patch.doorStyle && next.handle === "sin-tirador") next.handle = "barra-negra";
-      design = { ...design, materials: next };
-      if (handleField) {
-        setRadioValue(handleField, next.handle);
-        handleField.disabled = next.doorStyle === "gola";
-      }
-      viewer?.setMaterials(next);
-      renderHeading(design);
-      opts.onDesignChange(design, "materials");
-    };
+    const update = (patch: Partial<Materials>) => changeMaterials(patch, false);
     handleField = segmented({
       legend: "Tirador",
       name: "ws-handle",
@@ -479,18 +506,22 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
   }
 
   function setView(p: ViewPreset) {
+    currentView = p;
     viewer?.setView(p);
     viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === p)));
     opts.announce(CAMERAS[p].announce);
   }
 
-  function toggleNight() {
+  /** Por defecto la escena está en modo «Showroom» (noche); el botón de la barra activa la luz de día. */
+  function setShowroomLight(showroom: boolean) {
     if (!viewer) return;
-    // Por defecto la escena está en modo «Showroom»; el botón activa la luz de día.
-    const showroom = !viewer.isNight;
     viewer.setNight(showroom);
     nightBtn.setAttribute("aria-pressed", String(!showroom));
     opts.announce(showroom ? "Iluminación de showroom" : "Iluminación de luz de día");
+  }
+
+  function toggleNight() {
+    if (viewer) setShowroomLight(!viewer.isNight);
   }
 
   function toggleMeasure(force?: boolean) {
@@ -520,10 +551,128 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     a.remove();
   }
 
+  /**
+   * Cambio de acabados, único camino para la pestaña Acabados y la presentación: apila deshacer,
+   * actualiza visor, título y presupuesto, y avisa con `onDesignChange` (que guarda el proyecto).
+   */
+  function changeMaterials(patch: Partial<Materials>, fromPresentation: boolean) {
+    if (!design || chatBusy) return;
+    const next = { ...design.materials, ...patch };
+    if (next.doorStyle === "gola") next.handle = "sin-tirador";
+    else if (patch.doorStyle && next.handle === "sin-tirador") next.handle = "barra-negra";
+    if (JSON.stringify(next) === JSON.stringify(design.materials)) return;
+    history.push(design);
+    design = { ...design, materials: next };
+    rev++;
+    if (handleField) {
+      setRadioValue(handleField, next.handle);
+      handleField.disabled = next.doorStyle === "gola";
+    }
+    viewer?.setMaterials(next);
+    renderHeading(design);
+    quotePanel.update(design);
+    // Desde la presentación la pestaña no tiene el foco: se repinta para que refleje el cambio.
+    if (fromPresentation) renderFinishesTab(design);
+    updateControls();
+    opts.onDesignChange(design, "materials");
+  }
+
+  /* ---------- Presentación al cliente ---------- */
+  const presentation = createPresentation({
+    getDesign: () => design,
+    getQuote: () => quotePanel.getSnapshot(),
+    getProjectInfo: () => opts.getProjectInfo?.() ?? null,
+    cameras: (Object.keys(CAMERAS) as ViewPreset[]).map((id) => ({ id, label: CAMERAS[id].label, icon: CAMERAS[id].icon })),
+    getState: () => ({ view: currentView, night: viewer?.isNight ?? true, open: openBtn.getAttribute("aria-pressed") === "true" }),
+    setView,
+    setNight: (night) => setShowroomLight(night),
+    toggleOpen,
+    changeMaterials: (patch) => changeMaterials(patch, true),
+    mountViewer: (host) => {
+      host.append(canvasHost);
+      requestAnimationFrame(() => viewer?.resize());
+    },
+    unmountViewer: () => {
+      view3d.prepend(canvasHost);
+      requestAnimationFrame(() => viewer?.resize());
+    },
+    announce: opts.announce,
+  });
+
+  function openPresentation() {
+    if (!design || !viewer || chatBusy) return;
+    if (measureOn) toggleMeasure(false);
+    if (editor.active) editor.setActive(false);
+    presentation.open(presentBtn);
+  }
+
+  /* ---------- Propuesta en PDF y diseño en JSON ---------- */
+  function saveBlob(blob: Blob, fileName: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+  async function generateProposal(o: ProposalOptions, progress: (text: string) => void) {
+    if (!design || !viewer) throw new Error("La vista 3D no está disponible, así que no se pueden capturar las imágenes.");
+    const d = design;
+    const project = opts.getProjectInfo?.() ?? null;
+    progress("Capturando las vistas 3D…");
+    await nextFrame();
+    const shots = viewer.captureViews(["perspective", "front", "top"], 1600, 1000);
+    if (shots.length < 3) throw new Error("No se han podido capturar las vistas 3D.");
+    progress("Preparando la planta y el logotipo…");
+    const capture = await import("../pdf/capture");
+    const [logo, plan] = await Promise.all([capture.rasterizeLogo(), capture.rasterizePlan(d, `Planta acotada de tu cocina ${layoutPhrase(d.brief.layout)}`)]);
+    const snap = quotePanel.getSnapshot();
+    progress("Componiendo el PDF…");
+    const { buildProposalPdf } = await import("../pdf/proposal");
+    const { blob, fileName } = await buildProposalPdf({
+      design: d,
+      project,
+      date: new Date(),
+      note: o.note,
+      includeQuote: o.includeQuote,
+      includeCutList: o.includeCutList,
+      quote: snap?.quote ?? null,
+      cutList: snap?.cutList ?? null,
+      images: {
+        logo,
+        cover: shots[0]!,
+        views: [
+          { label: "Vista frontal", dataUrl: shots[1]! },
+          { label: "Vista cenital", dataUrl: shots[2]! },
+        ],
+        plan,
+      },
+      onProgress: progress,
+    });
+    saveBlob(blob, fileName);
+    toast("Propuesta en PDF generada", "success");
+    opts.announce("Propuesta en PDF generada");
+  }
+
+  const proposalDialog = createProposalDialog({ onGenerate: generateProposal });
+
+  function downloadJson() {
+    if (!design) return;
+    const name = designFileName(brand.fileSlug, opts.getProjectInfo?.() ?? null, new Date());
+    saveBlob(new Blob([`${JSON.stringify(design, null, 2)}\n`], { type: "application/json" }), name);
+  }
+
   /* ---------- Diseño actual: título, planta, paneles y visor ---------- */
   function renderHeading(d: KitchenDesign) {
-    title.textContent = `Tu cocina ${layoutPhrase(d.brief.layout)}`;
-    meta.textContent = `${d.room.length} × ${d.room.width} cm · ${findFinish(FRONT_FINISHES, d.materials.front).label} · ${findFinish(COUNTERTOPS, d.materials.countertop).label}`;
+    const project = opts.getProjectInfo?.() ?? null;
+    const phrase = `Cocina ${layoutPhrase(d.brief.layout)}`;
+    title.textContent = project?.title?.trim() || `Tu cocina ${layoutPhrase(d.brief.layout)}`;
+    meta.textContent = `${project?.title?.trim() ? `${phrase} · ` : ""}${d.room.length} × ${d.room.width} cm · ${findFinish(FRONT_FINISHES, d.materials.front).label} · ${findFinish(COUNTERTOPS, d.materials.countertop).label}`;
   }
 
   /** La planta se ajusta al ancho disponible; «Ampliar» la muestra a tamaño de detalle con desplazamiento. */
@@ -596,6 +745,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     renderPlan(d);
     renderDesignTab(d);
     renderFinishesTab(d);
+    quotePanel.update(d);
   }
 
   let lastRoomKey = "";
@@ -609,20 +759,28 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       viewer!.setSelectMode(editor.active);
       if (editor.active) viewer!.highlight(editor.selectedId);
       const roomKey = JSON.stringify(d.room);
-      if (roomKey !== lastRoomKey) viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === "perspective")));
+      if (roomKey !== lastRoomKey) {
+        currentView = "perspective";
+        viewButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === "perspective")));
+      }
       lastRoomKey = roomKey;
       openBtn.setAttribute("aria-pressed", "false");
       openBtn.querySelector(".tool__label")!.textContent = "Abrir todo";
       if (measureOn) toggleMeasure(false);
       toolbar.hidden = false;
       exportMenu.setEnabled("png", true);
+      exportMenu.setEnabled("proposal", true);
+      viewerOk = true;
     } catch {
+      viewerOk = false;
+      exportMenu.setEnabled("proposal", false);
       fallback.hidden = false;
       toolbar.hidden = true;
       hint.hidden = true;
       exportMenu.setEnabled("png", false);
     } finally {
       skeleton.hidden = true;
+      updateControls();
     }
   }
 
@@ -656,6 +814,7 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
       finishesLock.disabled = chatBusy;
       finishesNote.hidden = !chatBusy;
     }
+    presentBtn.disabled = chatBusy || !viewerOk;
     undoBtn.disabled = chatBusy || !history.canUndo;
     redoBtn.disabled = chatBusy || !history.canRedo;
     variantsBtn.disabled = chatBusy || (quota != null && quota.variants.remaining <= 0);
@@ -806,6 +965,10 @@ export function createWorkspace(root: HTMLElement, opts: WorkspaceOptions) {
     },
     restoreChat(messages: ChatMessage[]) {
       chat.restore(messages);
+    },
+    /** Presupuesto y despiece del diseño mostrado (null si aún no hay diseño). Para el PDF. */
+    getQuoteSnapshot(): QuoteSnapshot | null {
+      return quotePanel.getSnapshot();
     },
     focusTitle() {
       title.focus({ preventScroll: true });

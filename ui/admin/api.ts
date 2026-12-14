@@ -37,6 +37,8 @@ export interface Tenant {
   notes: string;
   user: { username: string; mustChangePassword: boolean; lastLoginAt: string | null } | null;
   usage: { today: UsageTotals; month: UsageTotals };
+  /** Solo recuentos de los proyectos de clientes (sin datos personales). */
+  projects: { total: number; byStatus: { borrador: number; presentado: number; aceptado: number; descartado: number }; lastUpdatedAt: string | null };
   createdAt: string;
   updatedAt: string;
 }

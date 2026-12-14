@@ -389,13 +389,13 @@ export function createChat(opts: ChatOptions) {
       log.scrollTop = log.scrollHeight;
     },
     focusInput() {
-      textarea.focus();
+      textarea.focus({ preventScroll: true });
     },
     /** Deja una petición preparada en el campo (sin enviarla) y lleva el foco allí. */
     prefill(text: string) {
       textarea.value = text.slice(0, CHAT_MAX_CHARS);
       refreshCounter();
-      textarea.focus();
+      textarea.focus({ preventScroll: true });
       textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     },
     abort() {

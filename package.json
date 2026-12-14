@@ -17,7 +17,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "og-image": "tsx scripts/og-image.mts",
     "admin:create": "tsx --env-file-if-exists=.env scripts/admin-create.mts",
     "admin:reset-password": "tsx --env-file-if-exists=.env scripts/admin-reset-password.mts",
     "keys:rotate": "tsx --env-file-if-exists=.env scripts/keys-rotate.mts"
@@ -27,6 +26,7 @@
     "compression": "^1.8.2",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
+    "jspdf": "^4.2.1",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },

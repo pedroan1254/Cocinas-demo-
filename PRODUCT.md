@@ -8,13 +8,13 @@ web
 
 ## Users
 
-- **Tiendas de cocinas (clientes de pago).** Cada tienda tiene su cuenta (usuario y contraseña) y su propia cuenta de IA. Sus comerciales usan la app para diseñar cocinas con sus clientes, en la tienda o enviándoles el resultado. Deben percibir una herramienta profesional, potente y fiable que les ayuda a vender.
-- **Cliente final de la tienda.** Particular que reforma su cocina. Introduce o revisa las medidas reales de su estancia y ve su cocina en 3D. Tiene que ilusionarse y querer comprarla.
+- **Diseñador de la empresa (único usuario de la app).** Cada empresa de cocinas tiene su cuenta (usuario y contraseña) y su propia cuenta de IA. El diseñador crea el proyecto de cada cliente, prepara la cocina antes de la reunión y la enseña en ella. Debe percibir una herramienta profesional, potente y fiable que le ayuda a vender.
+- **Cliente final (no usa la app).** Particular que reforma su cocina. Solo ve su cocina en la reunión, en el modo presentación, y recibe la propuesta en PDF. Tiene que ilusionarse y querer comprarla.
 - **Administradores internos.** Dan de alta tiendas, les asignan clave de IA y límites, y vigilan el consumo.
 
 ## Product Purpose
 
-Diseñar en minutos una cocina a medida a partir de las medidas reales de la estancia (paredes, huecos, tomas), con propuesta de distribución generada por IA, comprobación automática de ergonomía y visualización 3D propia y determinista. Éxito: el cliente final ve una cocina que cabe y le gusta, y la tienda convierte ese diseño en una venta (presupuesto, fase 3).
+Diseñar en minutos una cocina a medida a partir de las medidas reales de la estancia (paredes, huecos, tomas), con propuesta de distribución generada por IA, comprobación automática de ergonomía y visualización 3D propia y determinista. Éxito: el cliente final ve una cocina que cabe y le gusta, y la empresa convierte ese diseño en una venta en la reunión (presentación, presupuesto y propuesta en PDF).
 
 ## Positioning
 
@@ -22,8 +22,9 @@ La propuesta parte de las medidas reales y se valida con reglas de fabricación 
 
 ## Operating Context
 
-- Uso en tienda (escritorio o tablet junto al comercial) y en casa (móvil o portátil).
-- Flujo: landing pública → inicio de sesión de la tienda → asistente de 4 pasos (estancia, distribución, electrodomésticos, estilo) → espacio de trabajo con visor 3D, planta acotada, chat de ajustes, variantes y editor manual.
+- Preparación en la oficina (escritorio) y reunión con el cliente (pantalla grande, portátil o tablet).
+- Sin web pública ni landing: la app no se indexa.
+- Flujo: acceso del diseñador → proyectos → ficha del cliente → asistente de 4 pasos (estancia, distribución, electrodomésticos, estilo) → espacio de trabajo con visor 3D, planta acotada, chat de ajustes, variantes, editor manual y presupuesto → modo presentación en la reunión → propuesta en PDF.
 - Medidas en centímetros, con la unidad siempre visible. Interfaz en español.
 
 ## Capabilities and Constraints
@@ -33,7 +34,7 @@ La propuesta parte de las medidas reales y se valida con reglas de fabricación 
 - Aviso obligatorio visible: «Diseños generados con inteligencia artificial. Revisa las medidas con un profesional antes de fabricar.»
 - Accesibilidad AA, teclado, `prefers-reduced-motion`, responsive móvil, tablet y escritorio.
 - Sin dependencias de terceros en el navegador (CSP `self`); fuentes autoalojadas.
-- Pendiente (fase 3): PDF, despiece, presupuesto y contacto.
+- Proyectos de clientes guardados en el servidor, presupuesto orientativo y despiece, modo presentación y propuesta en PDF (fase 3).
 
 ## Brand Commitments
 

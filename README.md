@@ -1,8 +1,8 @@
 # [MARCA] Cocinas: diseño de cocinas con IA en 3D
 
-Aplicación web de marca blanca para **tiendas de cocinas**. La tienda introduce las medidas reales de la cocina de su cliente, **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación, y el resultado se ve en un visor 3D interactivo: se puede girar, abrir puertas y cajones, medir, encender la luz de día y probar acabados al instante. Después se ajusta hablando con Nova o moviendo los muebles a mano.
+Aplicación **interna** de marca blanca para el **diseñador de una empresa de cocinas**. No es una web pública ni un escaparate: el diseñador entra con el usuario de su empresa, crea el proyecto de un cliente, introduce las medidas reales de la cocina y **Nova** (la diseñadora con IA de la marca) propone una distribución que cumple las reglas de ergonomía y fabricación. El resultado se ve en un visor 3D interactivo (girar, abrir puertas y cajones, medir, luz de día, acabados al instante) y se ajusta hablando con Nova o moviendo los muebles a mano. Después, en la **reunión con el cliente**, el diseñador lo enseña en **modo presentación**, cambia acabados delante de él, le muestra el **presupuesto orientativo** y le entrega una **propuesta en PDF**.
 
-> Estado: **fases 1 y 2 completas**, editor manual de muebles, acceso por tienda con panel de administración y tema visual «Piedra y luz» (ver `DESIGN.md`). La fase 3 (PDF, despiece y presupuesto) está al final de este documento.
+> Estado: **fases 1, 2 y 3 completas**: editor manual de muebles, varias empresas con panel de administración, proyectos de clientes guardados en el servidor, presupuesto y despiece, modo presentación y PDF para el cliente. Tema visual «Piedra y luz» (ver `DESIGN.md`).
 
 ---
 
@@ -17,7 +17,7 @@ npm run dev          # http://localhost:5173
 
 Sin clave de IA, la app arranca en **modo demostración**: un planificador por reglas, sin coste, genera los diseños. Sirve para probar el flujo completo, enseñar la app y desarrollar la interfaz.
 
-Para diseñar hay que entrar como tienda («Acceder», arriba a la derecha). En local, crea un admin (`ADMIN_BOOTSTRAP_EMAIL` y `ADMIN_BOOTSTRAP_PASSWORD` en `.env`, o `npm run admin:create`), entra en `http://localhost:5173/admin`, da de alta una tienda y usa su usuario en la app. El primer acceso de la tienda pide cambiar la contraseña.
+La app se abre en la pantalla de acceso para diseñadores y, tras entrar, en la lista de **proyectos**. En local, crea un admin (`ADMIN_BOOTSTRAP_EMAIL` y `ADMIN_BOOTSTRAP_PASSWORD` en `.env`, o `npm run admin:create`), entra en `http://localhost:5173/admin`, da de alta una tienda y usa su usuario en la app. El primer acceso de la tienda pide cambiar la contraseña.
 
 | Comando | Qué hace |
 | --- | --- |
@@ -25,7 +25,6 @@ Para diseñar hay que entrar como tienda («Acceder», arriba a la derecha). En 
 | `npm test` | Tests de reglas de validación, renderer (cocinas lineal, en L y con isla) y API. |
 | `npm run build` | Comprobación de tipos, build minificado del frontend (`dist/`), build del servidor (`dist-server/`) y **control de marca** (falla si encuentra el proveedor de IA en `dist/`). |
 | `npm start` | Arranca el servidor compilado: sirve la web y la API en el mismo dominio. |
-| `npm run og-image` | Regenera `ui/public/og-image.png` con la marca actual (necesita Playwright). |
 
 ---
 
@@ -36,24 +35,20 @@ Para diseñar hay que entrar como tienda («Acceder», arriba a la derecha). En 
 | Campo | Para qué sirve |
 | --- | --- |
 | `name`, `productName` | Nombre comercial («[MARCA]») y nombre del producto en cabecera, título y pie. |
-| `fileSlug` | Prefijo de los archivos que descarga el cliente (p. ej. `marca-cocinas-cocina-l-400x260.png`). |
-| `tagline` | Lema del pie de página. |
+| `fileSlug` | Prefijo de los archivos que se descargan (p. ej. `marca-cocinas-propuesta-lucia-fernandez-2026-12-14.pdf`). |
+| `tagline` | Lema de la marca (portada del PDF). |
 | `logoSvg` | Logotipo en SVG en línea. Usa `currentColor` para que tome el color de marca. El favicon se genera a partir de él. |
 | `assistant` | Nombre de la asistente («Nova»), título («Nova, tu diseñadora de cocinas con IA») y saludo. |
 | `colors` | Paleta completa. `accent` es el color de botones, enlaces y foco; debe contrastar AA con blanco. |
-| `seo` | URL pública, título, descripción, imagen OG, idioma y color del navegador. |
-| `business` | Razón social, CIF, contacto, dirección, horario y rango de precios (datos estructurados schema.org). |
-| `legal` | Aviso de IA (obligatorio en la interfaz y en los PDF), enlaces legales y texto del pie. |
+| `seo` | Solo el color del navegador (`themeColor`). La app no se indexa: `noindex` en `index.html` y `robots.txt` con `Disallow: /`. |
+| `business` | Razón social, CIF, contacto y dirección: aparecen en el pie de cada página del PDF. |
+| `legal` | Aviso de IA (obligatorio en la interfaz y en los PDF) y enlace a la política de privacidad (se enlaza en la ficha del cliente). |
 
-Al compilar, el plugin de [`vite.config.ts`](vite.config.ts) inyecta estos valores en `index.html` (título, metadatos, Open Graph, JSON-LD, variables CSS y logotipo). No hay que tocar ningún otro archivo.
+Al compilar, el plugin de [`vite.config.ts`](vite.config.ts) inyecta estos valores en `index.html` (título, color, variables CSS y logotipo). No hay que tocar ningún otro archivo.
 
-Después de cambiar la marca:
+Después de cambiar la marca, revisa que `legal.privacyUrl` apunte a la política de privacidad real de la empresa y ejecuta `npm run build`.
 
-1. Ejecuta `npm run og-image` (o sustituye `ui/public/og-image.png` por una imagen propia de 1200×630).
-2. Revisa los textos legales enlazados (`/privacidad`, `/aviso-legal`, `/cookies`): esas páginas son de tu web.
-3. `npm run build`.
-
-El catálogo de acabados (frentes, encimeras, suelos, azulejos, tiradores y presupuestos) está en [`config/catalog.ts`](config/catalog.ts), y las medidas estándar y reglas de ergonomía en [`config/standards.ts`](config/standards.ts).
+El catálogo de acabados (frentes, encimeras, suelos, azulejos, tiradores y presupuestos) está en [`config/catalog.ts`](config/catalog.ts), las medidas estándar y reglas de ergonomía en [`config/standards.ts`](config/standards.ts) y los **precios del presupuesto** en [`config/pricing.ts`](config/pricing.ts) (valores de ejemplo sin IVA: revísalos con la empresa).
 
 > `config/brand.ts` se incluye en el navegador: **no pongas claves ni secretos en él.**
 
@@ -110,7 +105,7 @@ La clave nunca llega al navegador ni al repositorio: si alguna vez se expone, re
 
 ## Panel de administración y tiendas
 
-Los clientes son **tiendas de cocinas**. Cada tienda tiene un usuario con contraseña para entrar en la app y **su propia clave de IA** (con la que paga su consumo). Todas ven la marca [MARCA]. La landing es pública; para diseñar hay que iniciar sesión como tienda con el botón «Acceder» de la cabecera (si la sesión caduca a mitad de un diseño, se pide de nuevo sin perder los datos del asistente).
+Los clientes son **empresas de cocinas** (en el código, «tiendas» o *tenants*). Cada empresa tiene un usuario con contraseña que usan sus diseñadores y **su propia clave de IA** (con la que paga su consumo). Todas ven la marca [MARCA]. No hay parte pública: sin sesión, cualquier ruta muestra la pantalla de acceso y, al entrar, vuelve a la ruta pedida.
 
 Los admins internos usan el panel en **`/admin`** (no indexable): lista de tiendas con uso del día y coste del mes, alta y edición, contraseña, suspender o activar, clave de IA (guardar, probar, quitar), consumo por día y registro de actividad. El panel consume `/api/admin/*`.
 
@@ -134,6 +129,10 @@ O por entorno: `ADMIN_BOOTSTRAP_EMAIL` y `ADMIN_BOOTSTRAP_PASSWORD` crean el adm
 La clave se guarda cifrada con AES-256-GCM; **nunca** se devuelve al navegador (solo `hasKey` y los 4 últimos caracteres) ni se registra. Una tienda sin clave usa el modo demostración si está activo; si no, ve «Tu cuenta todavía no tiene la IA configurada».
 
 **Modo de una sola tienda:** no hay uno especial; crea una tienda con su clave. `AI_API_KEY` global no se usa.
+
+### Proyectos de clientes
+
+Cada empresa (tienda) guarda en el servidor los proyectos de sus clientes para prepararlos antes de la reunión: datos del cliente, diseño, total orientativo y estado (`borrador`, `presentado`, `aceptado`, `descartado`). La API es `/api/projects` (solo con sesión de empresa; cada empresa solo accede a los suyos, y el resto responde 404). Máximo por empresa: `LIMIT_PROJECTS_PER_TENANT` (500). Para guardar datos personales el diseñador debe confirmar que ha informado al cliente del tratamiento (`privacyInformed`), y se registra la fecha. El panel de admin **no** muestra datos de los clientes, solo recuentos por estado. Los registros del servidor solo incluyen ids de empresa y proyecto. Al eliminar una empresa se borran sus proyectos.
 
 ### Copias de seguridad
 
@@ -201,7 +200,7 @@ Lista de comprobación de producción:
 
 El cliente solo ve la marca. Cómo se garantiza:
 
-- **El navegador solo habla con el propio dominio** (`/api/design`, `/api/refine` y `/api/variants`). La CSP (`connect-src 'self'`) impide conectar con cualquier otro host.
+- **El navegador solo habla con el propio dominio** (`/api/design`, `/api/refine` y `/api/variants` para la IA; además `/api/auth` y `/api/projects`). La CSP (`connect-src 'self'`) impide conectar con cualquier otro host.
 - **El SDK de IA solo existe en el servidor.** El frontend no lo importa; el build lo comprueba.
 - **Errores propios.** El backend registra en el servidor cabeceras, IDs de petición, modelo y errores originales, y al cliente solo le devuelve mensajes propios en español («No hemos podido generar el diseño, inténtalo de nuevo»).
 - **Respuestas filtradas.** Los textos que genera la IA pasan por un filtro que elimina cualquier frase que mencione proveedores, modelos o detalles internos. El prompt de sistema (solo en el servidor) indica a Nova que no dé detalles técnicos y que nunca diga que es una persona.
@@ -224,15 +223,21 @@ renderer/    Renderizador propio: layout.ts (JSON → piezas, sin Three.js y tes
              builder.ts, materials.ts, textures.ts y viewer.ts (Three.js)
   db/        SQLite (node:sqlite): migraciones, tiendas, usuarios, uso y registro de actividad
   auth/      Sesiones con cookie httpOnly y bloqueo de intentos de acceso
-  routes/    /api/auth (tiendas), /api/admin (panel) y contexto compartido
+  routes/    /api/auth (empresas), /api/projects (proyectos de clientes), /api/admin (panel)
+  projects/  Resumen legible del diseño que se guarda con cada proyecto
   security/  Contraseñas (scrypt) y cifrado de claves de IA (AES-256-GCM)
-ui/          Interfaz: landing, acceso de tiendas, asistente por pasos, plano en vivo, progreso,
-             espacio de trabajo 3D, chat con Nova, variantes y planta acotada
+quote/       Despiece (buildCutList) y presupuesto orientativo (estimateQuote): puro, se usa
+             en el navegador y en el servidor; precios en config/pricing.ts
+ui/          Interfaz: acceso de diseñadores, proyectos y ficha del cliente, asistente por pasos,
+             plano en vivo, progreso, espacio de trabajo 3D, chat con Nova, variantes, planta
+             acotada, presupuesto y modo presentación (routes.ts, projectSync.ts: guardado automático)
+  pdf/       Propuesta en PDF para el cliente (jsPDF, cargado solo al exportar)
   editor/    Editor manual sobre la planta (operaciones puras + validación en el navegador)
   admin/     Panel de administración (admin.html)
   styles/    tokens.css (tokens comunes) y una hoja por zona
-tests/       Vitest: reglas, renderer, editor, API, acceso, admin y multi-tienda
-scripts/     Control de marca del build y generador de la imagen OG
+tests/       Vitest: reglas, renderer, editor, API, acceso, admin, empresas, proyectos,
+             presupuesto y PDF
+scripts/     Control de marca del build y utilidades de administración
 ```
 
 **Flujo de un diseño**
@@ -257,7 +262,7 @@ scripts/     Control de marca del build y generador de la imagen OG
 - La estancia es rectangular. Las paredes se llaman A (fondo), B (derecha), C (frente) y D (izquierda), y las posiciones se miden desde la esquina izquierda de cada pared mirándola desde dentro.
 - Las columnas (nevera, horno en columna, despensa) forman parte de los tramos y se colocan en sus extremos.
 - El microondas en columna comparte columna con el horno.
-- Los diseños y el formulario se guardan solo en el navegador del cliente (`localStorage`).
+- Los diseños se guardan en el servidor dentro de cada proyecto (guardado automático) y, como copia, en el navegador por proyecto (`localStorage`), que se reenvía si falló la red.
 - El modo demostración usa un planificador por reglas: resuelve bien los casos habituales, pero la calidad real llega con la IA.
 
 ---
@@ -270,4 +275,10 @@ scripts/     Control de marca del build y generador de la imagen OG
 
 **Multi-tienda (hecho).** Acceso por tienda con usuario y contraseña, clave de IA propia cifrada, cuotas y presupuesto por tienda, panel de administración en `/admin`.
 
-**Fase 3.** Exportación a PDF (con el aviso de IA) y JSON, despiece de módulos, presupuesto orientativo por partidas y formulario «Pedir presupuesto» con envío al comercial.
+**Fase 3 (hecha).** La app pasa a ser una herramienta interna del diseñador, sin web pública:
+- **Proyectos de clientes** en el servidor (`/api/projects`): lista con buscador (sin distinguir tildes), ficha del cliente con confirmación de privacidad, estados (borrador, presentado, aceptado, descartado), duplicar y borrar, y guardado automático del diseño.
+- **Presupuesto orientativo** por partidas con IVA y horquilla, comparado con el presupuesto indicado por el cliente, y **despiece** de módulos (pestaña «Presupuesto»; precios en `config/pricing.ts`).
+- **Modo presentación** para la reunión: visor a pantalla completa sin la interfaz técnica, vistas, día y noche, acabados en vivo, planta y presupuesto.
+- **Propuesta en PDF** para el cliente (portada, vistas 3D, planta, acabados, presupuesto y despiece opcional, con el aviso de IA en cada página) y exportación del diseño en **JSON**.
+
+**Siguiente (ideas).** Precios por empresa editables desde el panel, varios usuarios (diseñadores) por empresa, y enviar la propuesta al cliente desde la app.

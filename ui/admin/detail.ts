@@ -96,6 +96,20 @@ export function detailView(root: HTMLElement, ctx: Ctx, id: string) {
       ),
     );
 
+    const pr = t.projects;
+    const projectsPanel = sec(
+      "Proyectos de clientes",
+      dl(
+        ["Proyectos guardados", fmtInt(pr.total)],
+        ["Borradores", fmtInt(pr.byStatus.borrador)],
+        ["Presentados", fmtInt(pr.byStatus.presentado)],
+        ["Aceptados", fmtInt(pr.byStatus.aceptado)],
+        ["Descartados", fmtInt(pr.byStatus.descartado)],
+        ["Última actividad", fmtWhen(pr.lastUpdatedAt, "Sin proyectos")],
+      ),
+      h("p", { class: "muted" }, "Por privacidad, el panel solo muestra recuentos: los datos de los clientes de la empresa no son visibles aquí."),
+    );
+
     // Totales del periodo.
     const sum = (f: (d: UsageDay) => number) => usage.reduce((n, d) => n + f(d), 0);
     const totals = h(
@@ -130,7 +144,7 @@ export function detailView(root: HTMLElement, ctx: Ctx, id: string) {
       h("details", { class: "details" }, h("summary", {}, "Ver los datos en tabla"), h("div", { class: "table-wrap table-wrap--scroll", tabindex: 0, role: "region", "aria-label": "Tabla del uso diario" }, usageTable(usage))),
     );
 
-    body.replaceChildren(h("div", { class: "detail-grid" }, dataPanel, aiPanel), usagePanel);
+    body.replaceChildren(h("div", { class: "detail-grid" }, dataPanel, aiPanel), projectsPanel, usagePanel);
   }
 
   async function toggleStatus(t: Tenant) {

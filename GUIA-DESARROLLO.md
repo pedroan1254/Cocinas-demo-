@@ -61,11 +61,11 @@ En otra terminal:
 
 ```bash
 npm run typecheck  # debe terminar sin errores
-npm test           # debe decir: Tests 180 passed (o más)
+npm test           # debe decir: Tests 270 passed (o más)
 npm run build      # debe terminar con: [check:brand] ✓ ... sin referencias al proveedor
 ```
 
-Prueba en el navegador: entra en `/admin` con el admin, crea una tienda y apunta su contraseña. En la app pulsa **Acceder**, entra con la tienda (te pedirá una contraseña nueva), rellena los 4 pasos, pulsa **Diseñar con Nova** y prueba las cámaras, Luz de día, Medir, Abrir todo, Editar muebles, Ajustar con Nova, Variantes, Exportar y la pestaña Acabados.
+Prueba en el navegador: entra en `/admin` con el admin, crea una empresa y apunta su contraseña. Abre la app (se abre en la pantalla de acceso), entra con la empresa (te pedirá una contraseña nueva), pulsa **Nuevo proyecto**, rellena la ficha del cliente, completa los 4 pasos y pulsa **Diseñar con Nova**. Prueba las cámaras, Luz de día, Medir, Abrir todo, Editar muebles, Ajustar con Nova, Variantes, las pestañas Acabados y Presupuesto, **Presentar** (modo reunión) y Exportar (PDF para el cliente, JSON, imagen y plano). Vuelve a **Proyectos** y comprueba que el proyecto aparece con su total.
 
 ---
 
@@ -106,6 +106,10 @@ El repositorio ya trae la configuración:
 
 ## 6. Estado actual
 
+**Orientación:** herramienta interna para el diseñador de la empresa. No hay web pública ni landing: la app se abre en el acceso y, después, en los proyectos. El diseñador prepara la cocina y se la enseña al cliente en una reunión.
+
+**Fase 3 terminada:** proyectos de clientes en el servidor (`/api/projects`, ficha con confirmación de privacidad, estados, buscador, duplicar, guardado automático), presupuesto orientativo y despiece (`quote/`, precios en `config/pricing.ts`, pestaña «Presupuesto»), modo presentación para la reunión, propuesta en PDF (`ui/pdf/`, jsPDF cargado bajo demanda) y exportación JSON. El admin solo ve recuentos de proyectos, nunca datos de clientes.
+
 **Tema «Piedra y luz»:** showroom oscuro con piedra veteada y acento ámbar LED en la landing, la app y el panel. Sistema visual en `DESIGN.md` y tokens comunes en `ui/styles/tokens.css`.
 
 **Multi-tienda terminado:** acceso por tienda (cabecera «Acceder», cambio obligatorio de contraseña, menú de cuenta), clave de IA por tienda cifrada, cuotas y presupuesto por tienda, panel `/admin` con tiendas, consumo y actividad.
@@ -124,20 +128,20 @@ El repositorio ya trae la configuración:
 
 **Antes de publicar:**
 
-- [ ] Marca real en `config/brand.ts` (nombre, logo, colores, dominio, datos fiscales) y `npm run og-image`.
-- [ ] Páginas de privacidad, aviso legal y cookies (la app solo enlaza a `/privacidad`, `/aviso-legal` y `/cookies`).
+- [ ] Marca real en `config/brand.ts` (nombre, logo, colores, datos fiscales y de contacto, que salen en el PDF).
+- [ ] Precios reales en `config/pricing.ts` revisados con la empresa.
+- [ ] Política de privacidad real en `brand.legal.privacyUrl` (se enlaza en la ficha del cliente).
 - [ ] Dominio con HTTPS y `.env` de producción (consulta el apartado «Desplegar» del README).
 
 ---
 
 ## 7. Hoja de ruta: encargos listos para dar a Opus
 
-### Siguiente: fase 3 (PDF, despiece, presupuesto y contacto)
+### Ideas para después de la fase 3
 
-1. **PDF** con portada de marca, vistas 3D, planta acotada, despiece y el aviso de IA. Nombre del archivo: `brand.fileSlug`.
-2. **Despiece** de módulos con medidas, frentes, tiradores y electrodomésticos.
-3. **Presupuesto orientativo** por partidas, con precios configurables en `config/`.
-4. **«Pedir presupuesto»**: formulario de contacto con consentimiento RGPD, envío por correo o CRM y protección antispam.
+1. **Precios por empresa** editables desde el panel `/admin` (hoy son comunes, en `config/pricing.ts`).
+2. **Varios diseñadores por empresa**, cada uno con su usuario, y proyectos compartidos dentro de la empresa.
+3. **Enviar la propuesta** al cliente desde la app (correo con el PDF adjunto) y registro de cuándo se presentó.
 
 ---
 

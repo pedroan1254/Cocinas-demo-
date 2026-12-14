@@ -1,0 +1,131 @@
+/* ==========================================================================
+   Diálogo «Propuesta para el cliente (PDF)».
+   ========================================================================== */
+
+.proposal-dialog {
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  width: min(520px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.proposal-dialog[open] {
+  display: flex;
+  animation: dialog-in 0.35s var(--ease-out);
+}
+.proposal-dialog::backdrop {
+  background: rgb(6 6 8 / 0.78);
+}
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 28px);
+}
+.proposal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.proposal__title {
+  font-size: clamp(1.3rem, 3vw, 1.6rem);
+}
+.proposal__lead {
+  margin-top: 6px;
+  color: var(--c-ink-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.proposal__group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.proposal__group .field__label {
+  margin-bottom: 4px;
+}
+.proposal__check {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 2px;
+  padding-block: 8px;
+}
+.proposal__check .checkbox {
+  margin-top: 2px;
+  flex: none;
+}
+.proposal__check small {
+  display: block;
+  color: var(--c-ink-muted);
+  font-size: var(--fs-xs);
+  margin-top: 2px;
+}
+.proposal__optional {
+  font-weight: 400;
+  color: var(--c-ink-muted);
+}
+.proposal__count {
+  font-size: var(--fs-xs);
+  color: var(--c-ink-muted);
+  text-align: right;
+}
+.proposal__error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+  font-size: 0.92rem;
+}
+.proposal__progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--c-ink-muted);
+  font-size: 0.92rem;
+}
+.proposal__progress[hidden] {
+  display: none;
+}
+.proposal__spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--c-line-strong);
+  border-top-color: var(--c-accent);
+  animation: proposal-spin 0.9s linear infinite;
+}
+@keyframes proposal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.proposal__foot {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 460px) {
+  .proposal__foot .btn {
+    flex: 1 1 auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposal-dialog[open] {
+    animation: none;
+  }
+  .proposal__spinner {
+    animation-duration: 2.4s;
+  }
+}

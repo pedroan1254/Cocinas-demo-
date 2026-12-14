@@ -59,6 +59,8 @@ export interface ServerConfig {
     variantsPerDayPerSession: number;
     burstPerMinutePerIp: number;
     chatMaxChars: number;
+    /** Máximo de proyectos de clientes guardados por empresa. */
+    projectsPerTenant: number;
   };
   logs: { usageFile: string };
 }
@@ -130,6 +132,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       designsPerDayPerSession: num(env.LIMIT_DESIGNS_PER_DAY_SESSION, 10),
       burstPerMinutePerIp: num(env.LIMIT_BURST_PER_MINUTE_IP, 5),
       chatMaxChars: num(env.LIMIT_CHAT_MAX_CHARS, 500),
+      projectsPerTenant: num(env.LIMIT_PROJECTS_PER_TENANT, 500),
       refinesPerDayPerSession: num(env.LIMIT_REFINES_PER_DAY_SESSION, 25),
       variantsPerDayPerSession: num(env.LIMIT_VARIANTS_PER_DAY_SESSION, 4),
     },

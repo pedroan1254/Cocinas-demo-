@@ -35,5 +35,8 @@ export const MESSAGES = {
   keyTestFailed: "La clave no es válida o no tiene saldo.",
   noKeyToTest: "Esta tienda no tiene clave de IA configurada.",
   confirmMismatch: "Escribe el nombre exacto de la tienda para confirmar.",
+  projectLimit: "Has alcanzado el máximo de proyectos guardados. Borra alguno que ya no uses para crear otro.",
+  projectNotFound: "No se ha encontrado el proyecto.",
+  projectSaveFailed: "No hemos podido guardar el proyecto, inténtalo de nuevo.",
   tooLarge: "La petición es demasiado grande.",
 } as const;

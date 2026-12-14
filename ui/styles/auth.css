@@ -4,20 +4,9 @@
    regla global de base.css.
    ========================================================================== */
 
-/* ---------- Cabecera ---------- */
-.site-header__account {
-  position: relative;
-  flex: none;
-}
-.site-nav + .site-header__cta + .site-header__account,
-.site-header__cta + .site-header__account {
-  margin-left: 0;
-}
-.account__login,
+/* ---------- Cuenta (barra superior) ---------- */
 .account__trigger {
   gap: 0.45em;
-}
-.account__trigger {
   max-width: min(240px, 36vw);
 }
 .account__name {
@@ -41,35 +30,11 @@
   font-size: var(--fs-base);
   font-weight: 600;
 }
-/* Móvil: la cabecera no puede desbordar. */
-@media (max-width: 560px) {
-  .site-header__inner {
-    gap: 8px;
-  }
-  .site-header .brand__name {
+/* Móvil: solo el icono; el nombre de la empresa está dentro del menú. */
+@media (max-width: 640px) {
+  .account__name,
+  .account__trigger .menu__chevron {
     display: none;
-  }
-  .site-header__cta {
-    margin-left: auto;
-  }
-  .account__trigger {
-    max-width: 38vw;
-  }
-}
-/* Tablet con sesión iniciada: nombre de la tienda + menú + CTA no caben con el nombre de marca. */
-@media (min-width: 860px) and (max-width: 1099px) {
-  .site-header .brand__name {
-    display: none;
-  }
-}
-@media (max-width: 380px) {
-  .site-header__inner {
-    gap: 6px;
-  }
-  .site-header__cta,
-  .account__login,
-  .account__trigger {
-    padding-inline: 0.7em;
   }
 }
 

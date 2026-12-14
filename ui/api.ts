@@ -262,24 +262,32 @@ export function toSessionInfo(raw: unknown): SessionInfo | null {
   return { username: b.user.username, mustChangePassword: b.user.mustChangePassword === true, tenantName: b.tenant.name };
 }
 
-/** POST/GET JSON sencillo (sesión). No emite avisos de sesión: sus 401 son errores del propio formulario. */
-async function requestJson(method: "GET" | "POST", path: string, body?: unknown): Promise<unknown> {
+type JsonMethod = "GET" | "POST" | "PUT" | "DELETE";
+
+/** JSON sencillo. Con `notify` los 401 y «cambia la contraseña» avisan a la sesión (proyectos); sin él son errores del propio formulario. */
+async function requestJson(method: JsonMethod, path: string, body?: unknown, notify = false, fallback = SESSION_FALLBACK): Promise<unknown> {
   let res: Response;
+  const hasBody = method === "POST" || method === "PUT";
   try {
     res = await fetch(path, {
       method,
-      headers: method === "POST" ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+      // DELETE también envía JSON: el servidor exige ese tipo en todo lo que modifica datos.
+      headers: method === "GET" ? { Accept: "application/json" } : { "Content-Type": "application/json", Accept: "application/json" },
       credentials: "same-origin",
-      body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+      body: hasBody ? JSON.stringify(body ?? {}) : undefined,
     });
   } catch {
     throw new ApiError(OFFLINE);
   }
-  if (!res.ok) throw await errorFrom(res, SESSION_FALLBACK, false);
+  if (!res.ok) throw await errorFrom(res, fallback, notify);
   return res.json().catch(() => ({}));
 }
 
+/** Llamadas a /api/projects: avisan de la sesión caducada y usan mensajes propios. */
+export const projectsJson = (method: JsonMethod, path: string, body?: unknown) => requestJson(method, path, body, true, PROJECTS_FALLBACK);
+
 const SESSION_FALLBACK = "No hemos podido completar la operación. Inténtalo de nuevo.";
+const PROJECTS_FALLBACK = "No hemos podido completar la operación con el proyecto. Inténtalo de nuevo.";
 
 export async function login(username: string, password: string): Promise<SessionInfo> {
   const info = toSessionInfo(await requestJson("POST", "/api/auth/login", { username, password }));

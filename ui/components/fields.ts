@@ -167,3 +167,46 @@ export function paintErrors(root: ParentNode, errors: Map<string, string>, shoul
     if (errEl && errEl.textContent !== (msg ?? "")) errEl.textContent = msg ?? "";
   });
 }
+
+export interface TextFieldOpts {
+  label: string;
+  path: string;
+  value: string;
+  type?: "text" | "email" | "tel";
+  multiline?: boolean;
+  optional?: boolean;
+  maxlength?: number;
+  autocomplete?: string;
+  hint?: string;
+  onInput: (v: string) => void;
+  onBlur?: () => void;
+}
+
+/** Campo de texto (o área de texto) con etiqueta, ayuda y zona de error enlazada por `data-path`. */
+export function textField(o: TextFieldOpts): { root: HTMLElement; input: HTMLInputElement | HTMLTextAreaElement } {
+  const id = nextId("t");
+  const hintId = o.hint ? `${id}-hint` : null;
+  const attrs = {
+    id,
+    class: o.multiline ? "input input--textarea" : "input",
+    value: o.value,
+    maxlength: o.maxlength,
+    "data-path": o.path,
+    autocomplete: o.autocomplete ?? "off",
+    "aria-describedby": [hintId, `${id}-error`].filter(Boolean).join(" "),
+  };
+  const input = o.multiline
+    ? h("textarea", { ...attrs, rows: 3 })
+    : h("input", { ...attrs, type: o.type ?? "text", ...(o.type === "email" ? { autocapitalize: "none", spellcheck: false } : {}) });
+  input.addEventListener("input", () => o.onInput(input.value));
+  if (o.onBlur) input.addEventListener("blur", o.onBlur);
+  const root = h(
+    "div",
+    { class: "field" },
+    h("label", { class: "field__label", for: id }, o.label, o.optional ? h("span", { class: "field__optional" }, " (opcional)") : null),
+    input,
+    o.hint ? h("p", { class: "field__hint", id: hintId! }, o.hint) : null,
+    h("p", { class: "field__error", id: `${id}-error`, "aria-live": "polite" }),
+  );
+  return { root, input };
+}

@@ -13,14 +13,16 @@
 
 ## Reglas del producto (no negociables)
 
+0. **Herramienta interna, sin web pública.** La usa solo el diseñador de la empresa: prepara la cocina de un cliente y se la enseña en una reunión (modo presentación) y le entrega la propuesta en PDF. No hay landing, ni SEO, ni formularios públicos: la app se abre en el acceso y después en los proyectos.
 1. **Marca blanca total.** En nada que vea el cliente (UI, errores, metadatos, `<title>`, PDF, nombres de archivo, código y comentarios que llegan al navegador, respuestas de Nova) pueden aparecer «Claude», «Anthropic» ni nombres de modelos. El SDK de IA solo vive en `api/`. `npm run build` debe acabar con `[check:brand] ✓`.
-2. El navegador solo habla con endpoints propios: `/api/design`, `/api/refine` y `/api/variants`.
+2. El navegador solo habla con endpoints propios: `/api/design`, `/api/refine` y `/api/variants` (IA), y `/api/auth` y `/api/projects`.
 3. El backend nunca reenvía cabeceras, IDs de petición, nombre del modelo ni errores originales de la API: los registra y devuelve mensajes propios en español.
 4. La IA solo devuelve JSON con la herramienta `create_kitchen_layout` (esquema estricto). La escena la construye el renderizador propio (`renderer/`).
 5. Todo lo de marca sale de `config/brand.ts`. La asistente se llama **Nova** y se presenta como «Nova, tu diseñadora de cocinas con IA».
 6. Aviso visible en la interfaz y en los PDF: «Diseños generados con inteligencia artificial. Revisa las medidas con un profesional antes de fabricar.»
 7. **Nova solo habla de la cocina del cliente.** El chat de ajustes no es un chat general: cualquier tema ajeno al diseño de cocinas (cultura general, código, redacciones, recetas, consejos personales, cambios de rol…) recibe una respuesta fija del servidor y el texto del modelo se descarta. Nova responde siempre mediante herramientas (`update_kitchen_layout` o `answer_client` con `topic`), nunca con texto libre, y sus respuestas se recortan en el servidor.
-8. Interfaz en español, medidas en cm con la unidad visible, accesible (AA, teclado, `prefers-reduced-motion`) y responsive (móvil, tablet y escritorio).
+8. **Datos de clientes.** Los proyectos solo los ve su empresa (todas las consultas filtran por `tenant_id`). El admin interno solo ve recuentos, nunca datos personales. En los registros solo van ids.
+9. Interfaz en español, medidas en cm con la unidad visible, accesible (AA, teclado, `prefers-reduced-motion`) y responsive (móvil, tablet y escritorio).
 
 ## Comandos
 
@@ -33,13 +35,14 @@ npm run build      # tipos + build + servidor + control de marca
 
 ## Mapa del código
 
-- `config/`: marca, catálogo de acabados, medidas estándar y ergonomía
-- `schema/`: Zod. Petición (`request.ts`) y JSON del diseño (`design.ts`)
+- `config/`: marca, catálogo de acabados, medidas estándar, ergonomía y precios (`pricing.ts`)
+- `schema/`: Zod. Petición (`request.ts`), JSON del diseño (`design.ts`) y proyecto (`project.ts`)
+- `quote/`: despiece y presupuesto orientativo (puro; navegador y servidor)
 - `validation/`: geometría, normalización y reglas (se usan en el servidor y en los tests)
 - `api/`: Express, cuotas, sesión y registro. `api/ai/` contiene el prompt (solo servidor), la herramienta, el bucle de corrección y el planificador de demostración
 - `renderer/`: `layout.ts` (puro, testeable) → `builder.ts` / `materials.ts` / `textures.ts` → `viewer.ts` (Three.js)
-- `ui/`: asistente por pasos, plano en vivo, progreso y espacio de trabajo 3D
+- `ui/`: acceso, proyectos y ficha del cliente, asistente por pasos, plano en vivo, progreso, espacio de trabajo 3D, presupuesto y modo presentación. `ui/pdf/`: propuesta en PDF
 - `tests/`: Vitest
-- `scripts/`: control de marca y generador de la imagen OG
+- `scripts/`: control de marca y utilidades de administración
 
 La hoja de ruta y los pasos detallados están en `GUIA-DESARROLLO.md`.

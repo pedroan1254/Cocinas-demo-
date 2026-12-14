@@ -275,6 +275,60 @@ export class KitchenViewer {
     return this.renderer.domElement.toDataURL("image/png");
   }
 
+  /**
+   * Renderiza varias cámaras a un tamaño fijo (para el PDF) y devuelve cada imagen como data URL JPEG.
+   * Todo ocurre de forma síncrona: al terminar se restauran el tamaño del lienzo, la cámara del
+   * usuario y los elementos auxiliares (selección, medición) antes de que el navegador pinte,
+   * así que no hay parpadeo.
+   */
+  captureViews(presets: ViewPreset[], width = 1600, height = 1000, quality = 0.92): string[] {
+    if (!this.design || this.disposed) return [];
+    const canvas = this.renderer.domElement;
+    const saved = {
+      pos: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+      maxDistance: this.controls.maxDistance,
+      aspect: this.camera.aspect,
+      pixelRatio: this.renderer.getPixelRatio(),
+      tween: this.camTween,
+      highlight: this.highlightGroup.visible,
+      measure: this.measureGroup.visible,
+    };
+    this.camTween = null;
+    this.highlightGroup.visible = false;
+    this.measureGroup.visible = false;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    const shots: string[] = [];
+    try {
+      for (const p of presets) {
+        this.setView(p, true);
+        this.camTween = null;
+        // Acerca un poco la cámara: con un formato apaisado fijo la cocina quedaría pequeña en la imagen.
+        const k = p === "perspective" ? 0.76 : 0.86;
+        this.camera.position.sub(this.controls.target).multiplyScalar(k).add(this.controls.target);
+        this.controls.update();
+        this.render();
+        shots.push(canvas.toDataURL("image/jpeg", quality));
+      }
+    } finally {
+      this.renderer.setPixelRatio(saved.pixelRatio);
+      this.camera.position.copy(saved.pos);
+      this.controls.target.copy(saved.target);
+      this.controls.maxDistance = saved.maxDistance;
+      this.camera.aspect = saved.aspect;
+      this.highlightGroup.visible = saved.highlight;
+      this.measureGroup.visible = saved.measure;
+      this.camTween = saved.tween;
+      this.resize();
+      this.controls.update();
+      this.render();
+    }
+    return shots;
+  }
+
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frame);

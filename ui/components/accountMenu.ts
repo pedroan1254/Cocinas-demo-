@@ -5,21 +5,20 @@ import { disclosure, type Disclosure } from "./disclosure";
 
 export interface AccountMenuOpts {
   store: AuthStore;
-  onLogin: () => void;
   onChangePassword: () => void;
   onSignOut: () => void;
 }
 
 /**
- * Zona de cuenta de la cabecera: «Acceder» sin sesión; con sesión, el nombre de la
- * tienda con un menú desplegable (patrón de divulgación: botón con aria-expanded).
+ * Zona de cuenta de la barra superior: sin sesión no muestra nada (el acceso es una pantalla aparte);
+ * con sesión, el nombre de la empresa con un menú desplegable (botón con aria-expanded).
  */
 export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
   let menu: Disclosure | null = null;
 
   function renderAnon() {
     menu = null;
-    host.replaceChildren(h("button", { type: "button", class: "btn btn--ghost btn--sm account__login", onclick: opts.onLogin }, svgIcon(ICONS.user), h("span", {}, "Acceder")));
+    host.replaceChildren();
   }
 
   function renderUser(state: AuthState) {
@@ -45,7 +44,7 @@ export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
     const panel = h("div", { class: "menu__panel", id: menuId, hidden: true }, h("p", { class: "account__who" }, h("strong", { class: "account__tenant" }, state.tenantName), h("span", {}, h("span", { class: "sr-only" }, "Usuario: "), state.username)), h("ul", { class: "menu__list", role: "list" }, item("Cambiar contraseña", ICONS.key, opts.onChangePassword), item("Salir", ICONS.logout, opts.onSignOut)));
     const trigger = h(
       "button",
-      { type: "button", class: "btn btn--ghost btn--sm account__trigger menu__trigger", "aria-expanded": "false", "aria-controls": menuId, "aria-haspopup": "true" },
+      { type: "button", class: "btn btn--ghost btn--sm account__trigger menu__trigger", "aria-label": `Cuenta de ${state.tenantName}`, "aria-expanded": "false", "aria-controls": menuId, "aria-haspopup": "true" },
       svgIcon(ICONS.user),
       h("span", { class: "account__name" }, state.tenantName),
       svgIcon(ICONS.chevron, "icon menu__chevron"),
@@ -60,11 +59,7 @@ export function mountAccountMenu(host: HTMLElement, opts: AccountMenuOpts) {
     if (state.status === "user") renderUser(state);
     else renderAnon();
   };
-  // Mientras no se sabe si hay sesión no se muestra «Acceder» (evita un parpadeo).
-  const sync = (state: AuthState) => {
-    host.hidden = state.status === "unknown";
-    render(state);
-  };
+  const sync = (state: AuthState) => render(state);
   sync(opts.store.get());
   return opts.store.subscribe(sync);
 }
