@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { KitchenDesign } from "../../schema/design";
 import type { ChatTurn } from "../../schema/refine";
 import type { DesignRequest } from "../../schema/request";
+import type { DesignIssue } from "../../schema/design";
 import { issueForModel, normalizeDesign, validateDesign, type ValidationReport } from "../../validation";
 import { MESSAGES } from "../messages";
 import { clipText, containsForbidden, sanitizeNotes, sanitizeText } from "../sanitize";
@@ -44,10 +45,41 @@ export function replyForTopic(topic: AnswerTopic, modelReply: string): string {
   return safeReply(modelReply);
 }
 
+/** Clave estable de un error: código + elemento afectado (o el mensaje si no hay elemento). */
+const issueKey = (i: DesignIssue) => `${i.code}|${i.target ?? i.message}`;
+
+/**
+ * Errores de `report` que el diseño original no tenía. Un error es nuevo si su clave
+ * (código + elemento) no existía y además hay más errores de ese código que antes
+ * (así no cuenta como nuevo un error previo cuyo módulo cambió de id al reconstruir).
+ */
+export function newErrors(original: ValidationReport, report: ValidationReport): DesignIssue[] {
+  const keys = new Set(original.errors.map(issueKey));
+  const before = new Map<string, number>();
+  for (const e of original.errors) before.set(e.code, (before.get(e.code) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const out: DesignIssue[] = [];
+  for (const e of report.errors) {
+    const n = (seen.get(e.code) ?? 0) + 1;
+    seen.set(e.code, n);
+    if (!keys.has(issueKey(e)) && n > (before.get(e.code) ?? 0)) out.push(e);
+  }
+  return out;
+}
+
+/** Mensaje para el cliente cuando el cambio no se pudo aplicar: una sola regla, sin códigos ni datos internos. */
+export function noChangeMessage(errors: DesignIssue[]): string {
+  const msg = errors.map((e) => sanitizeText(e.message, 300)).find((m) => m && !containsForbidden(m));
+  if (!msg) return MESSAGES.refineNoChange;
+  const first = clipText(msg.replace(/\s*\[[^\]]*\]\s*$/, "").trim(), 220).replace(/[.\s]+$/, "");
+  return `No he podido aplicar ese cambio: ${first}. Prueba a pedirlo de otra forma.`;
+}
+
 /**
  * Bucle de ajuste: propuesta → reglas → corrección (hasta `maxRetries`).
- * Si la IA solo responde con texto, o no consigue un diseño sin errores,
- * se conserva el diseño original.
+ * Una propuesta se acepta si no empeora el diseño: ningún error nuevo respecto al
+ * original (los errores que ya tenía no se le achacan al cambio). Si la IA solo
+ * responde con texto, o no evita errores nuevos, se conserva el diseño original.
  */
 export async function runRefine(
   req: DesignRequest,
@@ -59,14 +91,15 @@ export async function runRefine(
   const usage = emptyUsage();
   const failures: string[] = [];
   const original = ctx.design;
-  const base = { usage, failures, errors: validateDesign(original).errors.length, warnings: 0, offTopic: false };
+  const originalReport = validateDesign(original);
+  const base = { usage, failures, errors: originalReport.errors.length, warnings: 0, offTopic: false };
   const unchanged = (reply: string, attempts: number): RefineOutcome => ({ ...base, design: original, reply, changed: false, attempts });
 
   if (!model.openRefine) throw new DesignFailure("model-without-refine", usage, 0);
 
   const id = randomUUID();
   const createdAt = new Date().toISOString();
-  let best: { design: KitchenDesign; report: ValidationReport; reply: string } | null = null;
+  let best: { design: KitchenDesign; report: ValidationReport; reply: string; fresh: DesignIssue[] } | null = null;
 
   progress("analyzing", 0);
   const session = model.openRefine(req, ctx, opts.signal);
@@ -101,17 +134,23 @@ export async function runRefine(
     const nextReq: DesignRequest = { ...req, brief: { ...req.brief, ...parsed.data.brief }, materials: parsed.data.materials };
     const design = normalizeDesign(assembleDesign(nextReq, parsed.data, id, createdAt));
     const report = validateDesign(design);
-    if (!best || report.score < best.report.score) best = { design, report, reply: parsed.data.reply || proposal.reply };
-    if (report.errors.length === 0) break;
-    failures.push(`rules: ${report.errors.map((e) => e.code).join(",")}`);
-    if (attempt < opts.maxRetries) session.reject(report.errors.map(issueForModel));
+    const fresh = newErrors(originalReport, report);
+    if (!best || fresh.length < best.fresh.length || (fresh.length === best.fresh.length && report.score < best.report.score)) {
+      best = { design, report, reply: parsed.data.reply || proposal.reply, fresh };
+    }
+    if (fresh.length === 0) break;
+    failures.push(`rules: ${fresh.map((e) => e.code).join(",")}`);
+    if (attempt < opts.maxRetries) {
+      const pre = originalReport.errors.length > 0 ? ["El diseño de partida ya tenía otros avisos de reglas que no son culpa de este cambio: ignóralos. Corrige solo estos errores nuevos:"] : [];
+      session.reject([...pre, ...fresh.map(issueForModel)]);
+    }
   }
 
   if (!best) throw new DesignFailure(failures.join("; ") || "no-proposal", usage, attempt);
   progress("done", attempt);
   const attempts = Math.min(attempt + 1, opts.maxRetries + 1);
 
-  if (best.report.errors.length > 0) return { ...unchanged(MESSAGES.refineNoChange, attempts), errors: best.report.errors.length };
+  if (best.fresh.length > 0) return { ...unchanged(noChangeMessage(best.fresh), attempts), errors: originalReport.errors.length };
 
   const design = best.design;
   design.notes = sanitizeNotes(design.notes, "Hemos ajustado el diseño a tu petición.");
@@ -122,7 +161,7 @@ export async function runRefine(
     reply: safeReply(best.reply),
     changed: signature(design) !== signature(original),
     attempts,
-    errors: 0,
+    errors: best.report.errors.length,
     warnings: best.report.warnings.length,
   };
 }

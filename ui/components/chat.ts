@@ -201,9 +201,28 @@ export function createChat(opts: ChatOptions) {
   }
 
   const isNearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+  /** `true` si la persona ha subido a leer mensajes antiguos: entonces no se la lleva al final. */
+  let userScrolledUp = false;
   function scrollToEnd() {
     log.scrollTo({ top: log.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }
+  /** Baja al final sin animar, cuando el contenido ya está pintado (la respuesta, la fila de estado y el fin del indicador de escritura). */
+  function pinToEnd() {
+    if (userScrolledUp) return;
+    requestAnimationFrame(() => {
+      log.scrollTop = log.scrollHeight;
+      requestAnimationFrame(() => {
+        if (!userScrolledUp) log.scrollTop = log.scrollHeight;
+      });
+    });
+  }
+  log.addEventListener(
+    "scroll",
+    () => {
+      userScrolledUp = !isNearBottom();
+    },
+    { passive: true },
+  );
 
   function persist() {
     opts.onMessagesChange(messages.filter((m) => m.role !== "system"));
@@ -239,6 +258,9 @@ export function createChat(opts: ChatOptions) {
   function refreshChips() {
     // Sugerencias con el chat vacío o tras cada respuesta, nunca mientras Nova trabaja.
     chips.hidden = busy || quotaLeft === 0;
+    // Con el chat vacío, las sugerencias van completas; después, en una sola fila desplazable.
+    chips.classList.toggle("is-compact", messages.length > 0);
+    updateChipsFade();
   }
 
   function refreshQuota() {
@@ -315,6 +337,7 @@ export function createChat(opts: ChatOptions) {
     } finally {
       controller = null;
       setBusy(false);
+      pinToEnd();
       if (restoreFocus && !textarea.disabled) textarea.focus({ preventScroll: true });
     }
   }
@@ -325,6 +348,7 @@ export function createChat(opts: ChatOptions) {
     const history = historyBefore(messages);
     textarea.value = "";
     refreshCounter();
+    userScrolledUp = false;
     addMessage({ id: newId(), role: "user", text }, { stick: true });
     await run(text, history);
   }

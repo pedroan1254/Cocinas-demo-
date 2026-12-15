@@ -49,13 +49,13 @@ const RULES: MaterialRule<keyof Materials>[] = [
     label: "los frentes",
     catalog: FRONT_FINISHES,
     options: [
-      { id: "blanco-roto", keys: ["blanc", "marfil", "crema"] },
+      { id: "blanco-roto", keys: ["blanc", "marfil", "crema", "hueso", "nieve", "porcelana", "crudo"] },
       { id: "arena", keys: ["arena", "beige"] },
       { id: "verde-salvia", keys: ["verde", "salvia"], alone: ["salvia"] },
       { id: "azul-noche", keys: ["azul"], alone: ["azul noche"] },
-      { id: "gris-grafito", keys: ["grafito", "gris", "antracita", "negr"], alone: ["grafito", "antracita"] },
+      { id: "gris-grafito", keys: ["grafito", "gris", "antracita", "carbon", "negr"], alone: ["grafito", "antracita", "carbon"] },
       { id: "terracota", keys: ["terracota", "naranja", "rojiz"], alone: ["terracota"] },
-      { id: "roble-natural", keys: ["roble", "madera"], alone: ["roble natural"] },
+      { id: "roble-natural", keys: ["roble", "madera", "madera natural"], alone: ["roble natural"] },
       { id: "nogal", keys: ["nogal", "madera oscura"], alone: ["nogal"] },
     ],
   },
@@ -65,10 +65,10 @@ const RULES: MaterialRule<keyof Materials>[] = [
     label: "la encimera",
     catalog: COUNTERTOPS,
     options: [
-      { id: "cuarzo-blanco", keys: ["cuarzo", "blanc"] },
+      { id: "cuarzo-blanco", keys: ["cuarzo", "blanc", "hueso", "nieve", "porcelana", "crudo"] },
       { id: "marmol-calacatta", keys: ["marmol", "calacatta"], alone: ["calacatta", "marmol"] },
-      { id: "granito-negro", keys: ["granito", "negr", "oscur"], alone: ["granito"] },
-      { id: "madera-roble", keys: ["madera", "roble"] },
+      { id: "granito-negro", keys: ["granito", "negr", "oscur", "antracita", "carbon"], alone: ["granito"] },
+      { id: "madera-roble", keys: ["madera", "roble", "madera natural"] },
       { id: "microcemento", keys: ["microcemento", "cemento", "gris"] },
       { id: "terrazo", keys: ["terrazo"] },
     ],
@@ -79,7 +79,7 @@ const RULES: MaterialRule<keyof Materials>[] = [
     label: "el suelo",
     catalog: FLOORS,
     options: [
-      { id: "roble-claro", keys: ["claro", "roble", "madera", "tarima", "parquet"] },
+      { id: "roble-claro", keys: ["claro", "roble", "madera", "madera natural", "tarima", "parquet"] },
       { id: "roble-oscuro", keys: ["oscur", "tostad", "nogal"] },
       { id: "porcelanico-gris", keys: ["gris", "porcelanico", "baldosa"] },
       { id: "microcemento", keys: ["microcemento", "cemento"] },
@@ -92,7 +92,7 @@ const RULES: MaterialRule<keyof Materials>[] = [
     label: "el azulejo",
     catalog: TILES,
     options: [
-      { id: "metro-blanco", keys: ["metro", "blanc"] },
+      { id: "metro-blanco", keys: ["metro", "blanc", "hueso", "nieve", "porcelana", "crudo"] },
       { id: "zellige-verde", keys: ["zellige verde", "verde"], alone: ["zellige verde"] },
       { id: "zellige-arena", keys: ["zellige arena", "arena", "zellige"], alone: ["zellige arena", "zellige"] },
       { id: "porcelanico-liso", keys: ["porcelanico", "liso"] },
@@ -139,9 +139,32 @@ function matchOption(rule: MaterialRule<keyof Materials>, text: string, alone = 
   return best?.id ?? null;
 }
 
-type MaterialChange = { key: keyof Materials; id: string; label: string };
+type MaterialChange = { key: keyof Materials; id: string; label: string; extreme?: string };
 
-function materialChanges(clause: string): MaterialChange[] {
+/* ---------- Más claro / más oscuro ---------- */
+
+const TONE = /\b(mas )?(clar|oscur)[oa]s?\b/;
+const TONE_G = /\b(mas )?(clar|oscur)[oa]s?\b/g;
+
+/** Luminosidad aproximada (0-255) del color principal de un acabado. */
+function lightness(hex: string): number {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+}
+
+/** Acabado más claro u oscuro del catálogo de esa parte; si ya es ese, lo avisa en `extreme`. */
+function toneChange(rule: MaterialRule<keyof Materials>, dark: boolean, current: string): MaterialChange | null {
+  const cat = (rule.catalog as readonly { id: string; label: string; color?: string }[]).filter((c) => c.color && c.id !== "mismo-encimera");
+  if (!cat.length) return null;
+  const sorted = [...cat].sort((a, b) => (dark ? 1 : -1) * (lightness(a.color!) - lightness(b.color!)));
+  const target = sorted[0]!;
+  if (target.id === current) {
+    return { key: rule.key, id: current, label: target.label, extreme: `${rule.label[0]!.toUpperCase()}${rule.label.slice(1)} ya ${rule.label.startsWith("los") ? "tienen" : "tiene"} el acabado más ${dark ? "oscuro" : "claro"} del catálogo (${target.label.toLowerCase()}). ¿Quieres probar con otro color?` };
+  }
+  return { key: rule.key, id: target.id, label: target.label };
+}
+
+function materialChanges(clause: string, current: Materials): MaterialChange[] {
   const out: MaterialChange[] = [];
   const nounHits = RULES.filter((r) => r.noun.test(clause));
   // "sin tirador" y "gola" no necesitan sustantivo.
@@ -154,8 +177,17 @@ function materialChanges(clause: string): MaterialChange[] {
     out.push({ key: "doorStyle", id: doorId, label: labelOf(doorRule, doorId) });
     if (doorId === "gola" && !handleId) out.push({ key: "handle", id: "sin-tirador", label: labelOf(handleRule, "sin-tirador") });
   }
+  const tone = TONE.exec(clause);
+  const stripped = tone ? clause.replace(TONE_G, " ").replace(/\s+/g, " ").trim() : clause;
   for (const rule of nounHits) {
     if (out.some((c) => c.key === rule.key)) continue;
+    if (tone && (rule.key === "front" || rule.key === "countertop" || rule.key === "floor") && !matchOption(rule, stripped) && (tone[1] || !matchOption(rule, clause))) {
+      const ch = toneChange(rule, tone[2] === "oscur", current[rule.key]);
+      if (ch) {
+        out.push(ch);
+        continue;
+      }
+    }
     const id = matchOption(rule, clause);
     if (id) out.push({ key: rule.key, id, label: labelOf(rule, id) });
   }
@@ -293,7 +325,7 @@ function layoutOf(d: KitchenDesign): AiLayout {
 const text = (reply: string, topic: AnswerTopic = "cocina"): RefineProposal => ({ kind: "answer", topic, reply, usage: emptyUsage() });
 
 const HELP =
-  "Puedo ajustar los acabados (frentes, encimera, suelo, azulejo, tiradores y estilo de puerta), los electrodomésticos (horno, placa, campana, lavavajillas, microondas, nevera, fregadero) y la distribución (lineal, en L, en U, en paralelo, con isla o con península). Por ejemplo: «encimera negra» o «pon una isla».";
+  "Puedo ajustar los acabados (frentes, encimera, suelo, azulejo, tiradores y estilo de puerta), los electrodomésticos (horno, placa, campana, lavavajillas, microondas, nevera, fregadero) y la distribución (lineal, en L, en U, en paralelo, con isla o con península). Por ejemplo: «ponme la encimera blanca», «frentes más oscuros» o «pon una isla».";
 
 /** Interpreta la petición y devuelve la propuesta que daría la IA (diseño completo + respuesta, o solo texto). */
 export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineProposal {
@@ -312,6 +344,7 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
   let materialsChanged = false;
   let appliancesChanged = false;
   let recognized = false;
+  const extremes: string[] = [];
   const base = layoutOf(ctx.design);
   const tweaks = TWEAKS.filter((t) => t.test.test(raw));
   const tweakChanged = tweaks.some((t) => shapeOf(t.apply(base)) !== shapeOf(base));
@@ -319,9 +352,13 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
   recognized ||= tweaks.length > 0;
 
   for (const clause of clauses) {
-    const found = materialChanges(clause);
+    const found = materialChanges(clause, materials);
     recognized ||= found.length > 0 || applianceChanges(clause, {} as Appliances).texts.length > 0;
     for (const ch of found) {
+      if (ch.extreme) {
+        extremes.push(ch.extreme);
+        continue;
+      }
       if (materials[ch.key] === ch.id) continue;
       (materials as Record<string, string>)[ch.key] = ch.id;
       materialsChanged = true;
@@ -340,6 +377,7 @@ export function interpretRefine(req: DesignRequest, ctx: RefineContext): RefineP
   const layoutChanged = layout !== undefined && layout !== req.brief.layout;
   if (!materialsChanged && !appliancesChanged && !layoutChanged && !tweakChanged) {
     if (layout !== undefined) return text(`Tu cocina ya es ${LAYOUT_NAME[layout]}. ¿Quieres ajustar algo más?`);
+    if (extremes.length) return text(extremes[0]!);
     if (recognized) return text("Eso ya lo tienes así en tu diseño. ¿Quieres ajustar algo más?");
     if (ROOM_CHANGE.test(raw)) {
       return text("", "cambio_estancia");
